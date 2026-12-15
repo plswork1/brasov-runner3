@@ -124,7 +124,11 @@ export class CameraRig {
     const p = ctx.player;
     const g = this.reduced ? REDUCED_GAIN : 1;
     const portrait = cam.aspect < 0.75;
-    const baseY = portrait ? 6.5 : 5.6;
+    // Follow the descent gently. Smooth out the return to level ground at portals.
+    const grade = cam.userData?.grade || 0;
+    this.grade = THREE.MathUtils.damp(this.grade ?? grade, grade, 4, dt);
+    const descent = this.grade * g;
+    const baseY = (portrait ? 6.5 : 5.6) - 3.2 * descent;
     const baseZ = portrait ? 9.6 : 8.6;
 
     // v3.3 (owner: the screen shook on every lane change): the camera only glides sideways after the
@@ -160,7 +164,7 @@ export class CameraRig {
       baseY + this.camLift * 0.62 + sy + cc * 2.0 + dip,
       baseZ + cc * 1.0 + back * 0.12 - dip * 0.4
     );
-    cam.lookAt(camX, 0.9 + this.camLift * 0.5 + dip * 0.3, -9 + cc * 3);
+    cam.lookAt(camX, 0.9 + 3.6 * descent + this.camLift * 0.5 + dip * 0.3, -9 + cc * 3);
     cam.rotateZ(-roll - sr);
 
     // Shake decays (smoothly, with a short linear tail so it never lingers)

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 36" preserveAspectRatio="none" stroke="#092958" stroke-linejoin="round" stroke-width="1.8">
+<path fill="#66c8ff" d="M4 33 24 3 35 18 42 10 57 33Z"/><path fill="white" stroke="none" d="M13 21 24 5 34 21 26 16 22 20 20 16ZM36 20 42 12 49 23 43 19 41 22Z"/>
+<path fill="#ffb751" d="M70 33V17H84V12H98V17H110V33Z"/><path fill="#ff6341" d="M67 18 77 8 85 18H96L103 8 113 18ZM82 13 91 1 100 13Z"/><circle fill="white" cx="91" cy="18" r="4"/><path d="M77 22V28M104 22V28M91 33V27" stroke-width="4"/>
+<path fill="#ff9056" d="M130 32V16L142 21V15L154 21V16L170 22V32Z"/><path fill="#d2e7fa" d="M158 17 159 3H165L166 20Z"/><path stroke="white" stroke-width="4" d="M134 26H140M147 26H153M160 26H166"/>
+<path fill="#fe6b5c" d="M194 11H226L230 33H190Z"/><path d="M203 15V10A7 7 0 1 1 217 10V15" stroke="white" fill="none" stroke-width="3"/><path fill="#ffdf4a" stroke="none" d="M210 16 213 21 219 22 214 26 215 31 210 28 205 31 206 26 201 22 207 21Z"/>
+<path fill="white" d="M266 3V23H249ZM270 6V23H287Z"/><path fill="#ff7652" d="M248 24H292L285 32H255Z"/><path stroke="#74edff" d="M246 32Q252 29 258 32T270 32T282 32T294 32" stroke-width="4" fill="none"/>
+</svg>

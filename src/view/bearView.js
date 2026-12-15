@@ -1,3 +1,5 @@
+import { eyePair, oval } from './skins/portrait.js';
+import { compactModel } from './obstacleViews.js';
 import * as THREE from 'three';
 import { CFG } from '../config.js';
 import { BearPhase } from '../logic/bear.js';
@@ -31,7 +33,7 @@ export class BearView {
     scene.add(this.root);
 
     // Fur materials owned by the view (not the shared cache), so a skin can recolor them.
-    const own = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+    const own = (c) => new THREE.MeshLambertMaterial({ color: c, flatShading: false });
     const fur = own(BEAR_BASE.fur);
     const furDark = own(BEAR_BASE.dark);
     const furLight = own(BEAR_BASE.light);
@@ -53,21 +55,31 @@ export class BearView {
     // head (faces -Z, toward the player)
     this.head = new THREE.Group();
     this.head.position.set(0, 1.75, -1.55);
-    this.head.add(mesh(sph(0.62), fur, 0, 0, 0));
+    this.head.add(mesh(sph(0.62, 22, 16), fur, 0, 0, 0));
     const snout = mesh(sph(0.34, 10, 8), furLight, 0, -0.14, -0.5);
     snout.scale.set(1, 0.8, 1.2);
     this.head.add(snout);
-    this.head.add(mesh(sph(0.1, 8, 6), mat(0x111111), 0, -0.04, -0.82)); // nose
+    this.head.scale.setScalar(1.115);
+    this.eyes = eyePair(0.25, 0.131, -0.551, 1.8, true);
+    this.head.add(this.eyes);
+    const features = new THREE.Group();
+    features.add(oval(mat(0x221926), 0, -0.04, -0.819, 0.253, 0.19, 0.206));
     for (const sx of [-1, 1]) {
-      this.head.add(mesh(sph(0.2, 8, 6), furDark, sx * 0.42, 0.5, 0.05)); // ears
-      this.head.add(mesh(sph(0.075, 6, 5), mat(0xffe9a0), sx * 0.24, 0.12, -0.5)); // eyes
-      this.head.add(mesh(sph(0.04, 6, 5), mat(0x111111), sx * 0.24, 0.12, -0.57));
+      features.add(oval(furDark, sx * 0.425, 0.486, 0.041, 0.446, 0.458, 0.27));
+      features.add(oval(furLight, sx * 0.425, 0.486, -0.043, 0.298, 0.314, 0.132));
+      features.add(oval(mat(0x321f26), sx * 0.26, 0.288, -0.507, 0.236, 0.06, 0.072, sx * 0.29));
+      // Tufts of fur on the cheeks.
+      for (let i = 0; i < 2; i++) {
+        features.add(oval(fur, sx * (0.50 - i * 0.043), -0.06 - i * 0.119, -0.18, 0.32, 0.183, 0.26, -sx * 0.39));
+      }
     }
+    this.head.add(compactModel(features));
     // open mouth (dark red ellipsoid in the snout, hidden until the bear roars)
     this.mouth = mesh(sph(0.3, 10, 8), mat(0x5a1414), 0, -0.34, -0.62);
     this.mouth.scale.set(0.8, 0.01, 0.9);
     this.mouth.visible = false;
     this.head.add(this.mouth);
+    this.mouth.add(oval(mat(0xf77484), 0, -0.114, -0.252, 0.29, 0.157, 0.1));
     this.rig.add(this.head);
     // legs (4), swung in a gallop
     this.legs = [];
@@ -137,6 +149,14 @@ export class BearView {
     this.root.position.x = x;
     this.root.position.z = z;
     this.root.rotation.y = yaw;
+    const front = THREE.MathUtils.smoothstep(-Math.cos(yaw), 0.45, 0.9);
+    const head = this.riding ? this.riderHead : this.head;
+    head.rotation.z += front * 0.22;
+    head.rotation.y += front * Math.sin(this.t * 3.5) * 0.15;
+    if (!this.riding) {
+      this.mouth.visible = front > 0.06;
+      this.mouth.scale.y = front * (0.41 + 0.125 * Math.sin(this.t * 8));
+    }
   }
 
   /** Upright bear (hips at y = 0 of `this.rider`) + the unicycle and the water unicycle. */
@@ -167,9 +187,11 @@ export class BearView {
     head.add(mouth);
     for (const sx of [-1, 1]) {
       head.add(mesh(sph(0.15, 8, 6), furDark, sx * 0.3, 0.36, 0.04)); // ears
-      head.add(mesh(sph(0.075, 6, 5), mat(0xffffff), sx * 0.17, 0.12, -0.37)); // big round eyes
-      head.add(mesh(sph(0.04, 6, 5), mat(0x111111), sx * 0.17, 0.12, -0.44));
+      head.add(oval(furLight, sx * 0.3, 0.36, -0.055, 0.19, 0.2, 0.106));
     }
+    this.riderEyes = eyePair(0.177, 0.108, -0.403, 1.42, true);
+    head.add(this.riderEyes);
+    head.scale.setScalar(1.08);
     rider.add(head);
     this.riderHead = head;
     // arms (front legs): out to the sides for balance
@@ -329,6 +351,10 @@ export class BearView {
       this.px = playerX;
       return;
     }
+    const blink = this.t % 3.67;
+    const eyelid = blink < 0.15 ? 1 - 0.95 * Math.sin(blink * Math.PI / 0.15) : 1;
+    this.eyes.scale.y = this.riderEyes.scale.y = eyelid;
+    this.head.rotation.y = this.riderHead.rotation.y = THREE.MathUtils.clamp((this.px - playerX) * 0.22, -0.27, 0.27);
     // follow the player's lane with a short delay
     this.px += (playerX - this.px) * (1 - Math.exp(-6 * dt));
 

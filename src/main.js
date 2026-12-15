@@ -1,4 +1,5 @@
 import './style.css';
+import './ui/alpine.css';
 import { Game } from './game.js';
 import { UI } from './ui.js';
 import { MetaScreens, grantedText } from './ui/metaScreens.js';
@@ -29,9 +30,9 @@ let accountUI = null;
 let scoreboard = null; // the shared leaderboard (v3.1)
 
 const ui = new UI({
-  onPlay: () => game?.startRun(),
+  onPlay: () => game?.startRun(true),
   onResume: () => game?.resume(),
-  onRestart: () => game?.startRun(),
+  onRestart: () => game?.startRun(true),
   onMenu: () => game?.toMenu(),
   onPause: () => game?.pause(),
   onToggleMute: () => {
@@ -157,7 +158,7 @@ function drawBoard() {
   const entries = sb.rows.slice(0, 10).map((r, i) => ({ ...r, rank: i + 1 }));
   if (rank > 10) entries.push({ ...sb.rows[rank - 1], rank }); // his own row under the top ten
   let note;
-  if (!user) note = 'Joci ca invitat: scorurile tale rămân pe acest dispozitiv. Conectează-te cu Google ca să apari în clasament.';
+  if (!user) note = 'Joci ca invitat: scorurile tale rămân pe acest dispozitiv. Conectează-te ca să apari în clasament.';
   else if (rank) note = `Apari ca „${boardName(user.name)}”: locul ${rank}, ${sb.rows[rank - 1].score} puncte.`;
   else if (sb.myBest) note = `Apari ca „${boardName(user.name)}”. Recordul tău: ${sb.myBest} puncte (încă în afara primelor ${sb.rows.length}).`;
   else note = `Apari ca „${boardName(user.name)}”. Termină o cursă ca să intri în clasament.`;
@@ -170,16 +171,16 @@ async function setupAccount() {
   const query = new URLSearchParams(location.search);
   const demo = query.has('mockauth');
   // ?noauth: no sign-in at all (everybody is a guest). Used by the browser tests of the game itself.
-  const offline = query.has('noauth');
+  const offline = query.has('noauth') || (!native && !window.isSecureContext) || location.protocol === 'file:';
   let parts = null;
   try {
     if (demo) {
       const { createMockCloud } = await import('./cloud/mockCloud.js');
-      parts = createMockCloud({ slot: store.sideSlot('mockCloud'), sessionSlot: store.sideSlot('mockSession'), providers: LOGIN_PROVIDERS });
-    } else if (FIREBASE_CONFIG && !native && !offline) {
+      parts = createMockCloud({ slot: store.sideSlot('mockCloud'), sessionSlot: store.sideSlot('mockSession'), providers: ['google'] });
+    } else if (FIREBASE_CONFIG && !offline) {
       // (inside the Android app Google blocks sign-in in a web view; that needs a native plugin)
       const { createFirebaseCloud } = await import('./cloud/firebaseCloud.js');
-      parts = await createFirebaseCloud(FIREBASE_CONFIG, LOGIN_PROVIDERS);
+      parts = await createFirebaseCloud(FIREBASE_CONFIG, native ? ['email'] : LOGIN_PROVIDERS);
     }
   } catch (err) {
     console.warn('sign-in is not available', err);

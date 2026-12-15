@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { snowPatch } from '../gfx/patches.js';
 import { C, mat, mesh } from '../materials.js';
-import { Scenery, TAU, TRACK_HALF, buildTampa, canvasTexture, lambertVC, merged, mountainRange, part, rand, tint } from './common.js';
+import { Scenery, TAU, TRACK_HALF, buildTampa, canvasTexture, lambertVC, merged, mountainRange, part, rand, tint, wrapRel } from './common.js';
 
 /**
  * Level 1, Poiana Brașov: the groomed ski slope (the original Winter Runner map) plus Brașov
@@ -9,6 +9,76 @@ import { Scenery, TAU, TRACK_HALF, buildTampa, canvasTexture, lambertVC, merged,
  * and a wooden mountain cabin that passes on the right every now and then.
  */
 const HAZE = 0xdbe9f6; // crisp, cold morning
+
+// Two counter-running ropes. Their geometry and the cabin hangers use the same
+// parabola, including at the seam where a recycled span meets the next pylon.
+const LIFT_X = -8.1;
+const HALF_GAUGE = 2.65;
+const HEIGHT = 10.4;
+const SPAN = 59;
+const START = 28;
+const sag = u => -3.2 * u * (1 - u);
+const box = (w, h, d, color, x, y, z) => part(new THREE.BoxGeometry(w, h, d), color, x, y, z);
+
+function liftSpan() {
+  const steel = 0x374963;
+  const dark = 0x182439;
+  const pieces = [
+    box(6.6, 0.32, 0.7, steel, 0, -0.5, 0),
+    box(6.65, 0.085, 0.73, C.snow, 0, -0.3, 0),
+    box(0.9, 0.9, 0.9, steel, 0, -0.36, 0),
+  ];
+  for (const side of [-1, 1]) {
+    const x = side * HALF_GAUGE;
+    pieces.push(part(new THREE.BoxGeometry(0.17, 3.2, 0.22).rotateZ(-side * 0.8), steel, side * 1.1, -1.65, -0.24));
+    pieces.push(box(0.3, 0.22, 2.1, dark, x, -0.26, 0));
+    for (const z of [-0.75, 0, 0.75]) {
+      pieces.push(part(new THREE.CylinderGeometry(0.2, 0.2, 0.4, 8).rotateZ(Math.PI / 2), steel, x, -0.2, z));
+    }
+    for (let i = 0; i < 12; i++) {
+      const u = i / 12;
+      const v = (i + 1) / 12;
+      const dy = sag(v) - sag(u);
+      const dz = SPAN / 12;
+      const cable = new THREE.CylinderGeometry(0.048, 0.048, Math.hypot(dz, dy) + 0.01, 5);
+      pieces.push(part(cable.rotateX(Math.atan2(-dz, dy)), dark, x, (sag(u) + sag(v)) / 2, -(u + v) * SPAN / 2));
+    }
+  }
+  return merged(pieces);
+}
+
+function gondola() {
+  const steel = 0x22334b;
+  const red = 0xe22335;
+  const pieces = [
+    box(0.18, 0.22, 1.04, steel, 0, 0, 0),
+    box(0.17, 1.56, 0.21, steel, 0, -0.78, 0),
+    box(1.14, 0.18, 1.14, steel, 0, -1.48, 0),
+  ];
+  // Faceted glazing, a red enamel shell and an alpine peak badge on each end.
+  function shell(top, bottom, height, y, color) {
+    const g = new THREE.CylinderGeometry(top, bottom, height, 8, 1, false, Math.PI / 8);
+    pieces.push(part(g.scale(1, 1, 1.14), color, 0, y, 0));
+  }
+  shell(1.29, 1.46, 0.16, -1.65, C.snow);
+  shell(1.46, 1.45, 0.23, -1.835, red);
+  shell(1.39, 1.54, 1.38, -2.64, 0x164164);
+  shell(1.4, 1.43, 0.24, -2.09, 0x74cdec);
+  shell(1.56, 1.55, 0.10, -3.33, C.snow);
+  shell(1.55, 1.29, 0.83, -3.795, red);
+  shell(1.29, 1.16, 0.16, -4.29, steel);
+  for (const side of [-1, 1]) {
+    for (const end of [-1, 1]) {
+      pieces.push(box(0.10, 1.43, 0.10, steel, side * 1.34, -2.64, end * 0.64));
+      const post = new THREE.BoxGeometry(0.10, 1.42, 0.10).rotateX(-end * 0.115);
+      pieces.push(part(post, steel, side * 0.56, -2.64, end * 1.55));
+      const stripe = new THREE.BoxGeometry(0.13, 0.58, 0.075).rotateZ(side * 0.66).rotateX(end * 0.32);
+      pieces.push(part(stripe, C.snow, side * 0.16, -3.77, end * 1.52));
+    }
+    pieces.push(box(0.10, 1.42, 0.12, steel, side * 1.38, -2.64, 0));
+  }
+  return merged(pieces);
+}
 
 function trackTexture(aniso) {
   return canvasTexture(
@@ -130,7 +200,7 @@ function buildCabin() {
   const H = 3.4;
   const walls = mesh(new THREE.BoxGeometry(D, H, W), logs, 0, H / 2 + 0.6, 0);
   g.add(walls);
-  g.add(mesh(new THREE.BoxGeometry(D + 0.4, 0.6, W + 0.4), mat(0x6f7480), 0, 0.3, 0)); // stone base
+  g.add(mesh(new THREE.BoxGeometry(D + 0.4, 1.5, W + 0.4), mat(0x6f7480), 0, -0.15, 0));
   // steep roof (prism) with snow on top
   const roofShape = new THREE.Shape();
   roofShape.moveTo(-D / 2 - 0.7, 0);
@@ -249,8 +319,56 @@ export class WinterScenery extends Scenery {
     this.ground(snowPatch(new THREE.MeshLambertMaterial({ map: powderTexture(this.aniso) })), snowPatch(new THREE.MeshLambertMaterial({ map: trackTexture(this.aniso) }), { strength: 1.2 }));
     this._edges();
     this._trees();
+    this.grade = 0.14;
+    this._lift();
     this._hills();
     this._backdrop();
+  }
+
+  _lift() {
+    const material = lambertVC();
+    const span = 4 * SPAN;
+    const sections = Array.from({ length: 4 }, (_, i) => ({ x: LIFT_X, o: START + i * SPAN, y: HEIGHT }));
+    this.recycler(liftSpan(), material, sections, span, SPAN + 14);
+    // Pivot around the cable attachment, extending the base below the snow.
+    const mast = merged([
+      part(new THREE.CylinderGeometry(0.23, 0.49, HEIGHT, 9), 0x52667d, 0, -HEIGHT / 2, 0),
+      box(1.48, 1.65, 1.48, 0x98aac4, 0, -HEIGHT + 0.14, 0),
+      box(1.18, 1.4, 1.18, 0xfa6538, 0, -HEIGHT + 1.56, 0),
+      box(1.2, 0.19, 1.2, C.snow, 0, -HEIGHT + 1.85, 0),
+    ]);
+    this.masts = this.recycler(mast, material, sections, span, 14, { cast: true });
+    const cars = [];
+    for (const dir of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        cars.push({ dir, x: LIFT_X + dir * HALF_GAUGE, origin: i * SPAN + (dir === 1 ? 12 : 42) });
+      }
+    }
+    this.cars = this.recycler(gondola(), material, cars, span, 14, { cast: true });
+    this.liftTravel = 0;
+  }
+
+  updateTrack(distance) {
+    const grade = this.grade;
+    this.masts.slope = this.cars.slope = grade;
+    for (const trees of this.treeRecyclers) trees.slope = grade;
+    this.cabin.rotation.x = grade;
+    for (const car of this.cars.items) {
+      car.o = car.origin + car.dir * this.liftTravel;
+      const u = wrapRel(car.o, START, 0, SPAN) / SPAN;
+      car.y = HEIGHT + sag(u);
+    }
+    super.updateTrack(distance);
+  }
+
+  update(distance, dt, t, cam) {
+    // About 5–11 degrees downhill. Work in piste coordinates so the feet,
+    // collectibles, contact shadows and hit tests all stay registered.
+    this.grade = 0.14 + 0.05 * Math.sin(distance * TAU / 360);
+    this.backdrop.rotation.x = this.grade;
+    this.backdrop.position.y = -145 * Math.sin(this.grade);
+    this.liftTravel = (this.liftTravel + dt * 5.2) % this.cars.span;
+    super.update(distance, dt, t, cam);
   }
 
   _edges() {
@@ -285,6 +403,7 @@ export class WinterScenery extends Scenery {
       const near = r() < 0.35;
       const it = { o: (i / count) * span + r() * 3, x: side * (near ? 7.6 + r() * 2.5 : 10.5 + r() * 10), s: 0.8 + r() * 0.7, rot: r() * TAU, tint: 0.82 + r() * 0.3 };
       const k = r();
+      if (side < 0 && it.x > -14.5) it.x = -14.5 - k * 4;
       if (side > 0 && Math.abs(it.o - cabinO) < 11 && it.x > 9) continue;
       (k < 0.55 ? pines : spruces).push(it);
     }
@@ -313,7 +432,7 @@ export class WinterScenery extends Scenery {
     const B = this.backdrop;
     B.add(mountainRange({ z: -215, n: 9, h: [55, 85], rad: [55, 85], seed: 21, color: 0xc6d8ec, cap: 0xf7fbff, haze: HAZE, hazeK: 0.35 }));
     B.add(mountainRange({ z: -185, n: 8, h: [38, 62], rad: [40, 62], seed: 22, color: 0xa6bfdb, cap: 0xf4f9ff, haze: HAZE, hazeK: 0.3, keepOpen: 40 }));
-    B.add(buildTampa({ x: 34, z: -160, winter: true, haze: HAZE, hazeK: 0.16, scale: 0.9 }));
+    B.add(buildTampa({ x: 12, z: -160, winter: true, haze: HAZE, hazeK: 0.16, scale: 0.9 }));
     const fac = buildFaculty(HAZE);
     fac.position.set(-44, 0, -150);
     fac.rotation.y = 0.35;

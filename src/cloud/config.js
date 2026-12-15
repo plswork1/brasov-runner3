@@ -27,10 +27,6 @@ export const FIREBASE_CONFIG = {
 };
 */
 
-/**
- * Which sign-in buttons are shown. Only Google: it is free. Apple sign-in needs a paid Apple
- * Developer account (99 USD / year); the code for it is ready, add 'apple' here to switch it on.
- */
-export const LOGIN_PROVIDERS = ['google'];
-
-export const PROVIDER_NAMES = { google: 'Google', apple: 'Apple' };
+// Use password accounts in embedded WebViews too. Google requires an external web browser.
+export const LOGIN_PROVIDERS = ['google', 'email'];
+export const PROVIDER_NAMES = { google: 'Google', apple: 'Apple', email: 'e-mail' };

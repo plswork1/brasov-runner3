@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Opening, DURATION } from './view/opening.js';
 import { CFG, OBSTACLES } from './config.js';
 import { Generator } from './logic/generator.js';
 import { PlayerState } from './logic/playerState.js';
@@ -31,7 +32,7 @@ const WARP_OUT = 1.0; // ...and fade back after it
 /**
  * Game orchestrator: owns the 3D scene, the run state and the main loop.
  *
- * States: 'menu' -> 'playing' <-> 'paused' -> 'dying' (bear catches you) -> 'revive' ("Continui?")
+ * States: 'menu' -> 'intro' -> 'playing' <-> 'paused' -> 'dying' (bear catches you) -> 'revive' ("Continui?")
  *         -> 'playing' again (revived) or 'gameover' -> 'menu'/'playing'
  *
  * v2: the meta game (wallet, missions, battle pass, cosmetics) lives in `meta` (logic/meta.js); the
@@ -93,6 +94,9 @@ export class Game {
       anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()),
     });
     this.playerView = new PlayerView(this.scene);
+    this.opening = new Opening(this.scene);
+    this.skipIntro = document.getElementById('skip-intro');
+    this.skipIntro.addEventListener('click', () => this.finishIntro());
     this.bearView = new BearView(this.scene);
     // (transparent effects like the shield bubble are marked `noShadow`)
     for (const root of [this.playerView.root, this.bearView.root]) root.traverse((o) => (o.castShadow = !o.userData.noShadow));
@@ -153,6 +157,8 @@ export class Game {
 
   /** Put everything back to the initial state. Used for every restart, so nothing leaks between runs. */
   resetRun() {
+    this.opening.end();
+    this.skipIntro.hidden = true;
     this.closeRun(false); // an abandoned run (restart / menu) still keeps its coins and progress
     this.cancelRevive();
     this.revive = new ReviveSession();
@@ -275,13 +281,26 @@ export class Game {
     this.particles.burst(p.x, p.y + 1.2, -1, 46, 9, 1.1, this.world.env.confetti);
   }
 
-  startRun() {
+  startRun(cinematic = false) {
+    if (this.state === 'intro') return;
     if (this.preview) this.setPreview(null);
     this.meta.sync(); // a new day? new missions before the run starts (a run counts for the day it starts in)
     this.resetRun();
+    this.ui.hideAll();
+    this.ui.showHud(false);
+    this.state = 'intro';
+    if (!cinematic || this.rig.reduced) return this.finishIntro();
+    this.skipIntro.hidden = false;
+    this.opening.begin(BIOMES[this.biome].id);
+  }
+
+  finishIntro() {
+    if (this.state !== 'intro') return;
+    this.opening.end();
+    this.skipIntro.hidden = true;
+    this.bearView.reset();
     this.runOpen = true;
     this.state = 'playing';
-    this.ui.hideAll();
     this.ui.showHud(true);
     this.ui.setBear(null);
     this.ui.setMuted(this.sfx.muted);
@@ -321,6 +340,7 @@ export class Game {
 
   /** Called when the tab/app goes to the background or the phone is rotated away. */
   autoPause() {
+    if (this.state === 'intro') this.finishIntro();
     if (this.state === 'playing') this.pause();
   }
 
@@ -543,17 +563,19 @@ export class Game {
     return {
       left: () => playing() && this.player.moveLane(-1),
       right: () => playing() && this.player.moveLane(1),
-      jump: () => playing() && this.player.jump(),
+      jump: () => this.state === 'intro' ? this.finishIntro() : playing() && this.player.jump(),
       slide: () => playing() && this.player.slide(),
       pause: () => {
+        if (this.state === 'intro') this.finishIntro();
         if (this.state === 'playing') this.pause();
         else if (this.state === 'paused') this.resume();
       },
       enter: () => {
+        if (this.state === 'intro') return this.finishIntro();
         // (on the menu only from the start screen itself, not from Misiuni / Pass / Garderobă)
-        if (this.state === 'menu') this.ui.startVisible() && this.startRun();
+        if (this.state === 'menu') this.ui.startVisible() && this.startRun(true);
         else if (this.state === 'paused') this.resume();
-        else if (this.state === 'gameover' && this.ui.el.nameForm.hidden) this.startRun();
+        else if (this.state === 'gameover' && this.ui.el.nameForm.hidden) this.startRun(true);
       },
       emote: () => this.emote(),
       drag: (dx) => this.rotatePreview(dx),
@@ -935,7 +957,7 @@ export class Game {
     const d = this.distance;
     const t = this.clock;
     // (wardrobe preview: the track is shown empty, so nothing drives through the close-up camera)
-    const show = !(this.preview && this.state === 'menu');
+    const show = this.state !== 'menu' && this.state !== 'intro';
     for (const o of this.obstacles) {
       const m = o.mesh;
       if (o.rowS !== undefined) o.s = movingS(o, d);
@@ -1077,7 +1099,7 @@ export class Game {
     const aspect = this.camera.aspect;
     const bear = this.preview.kind === 'bear';
     // Size of what must fit (the model turns, so its width is its longest side): height H, width W.
-    const H = bear ? 3.3 : 2.4;
+    const H = bear ? 3.45 : 2.85;
     const W = bear ? 4.4 : 2.7;
     const fov = THREE.MathUtils.degToRad(this.baseFov);
     const tan = Math.tan(fov / 2);
@@ -1103,7 +1125,20 @@ export class Game {
   }
 
   updateCamera(dt) {
-    if (this.preview && this.state === 'menu') return this.updatePreviewCamera();
+    if (this.state === 'menu') {
+      if (this.preview) return this.updatePreviewCamera();
+      // Keep the character between the logo and the route picker on narrow screens.
+      const narrow = this.camera.aspect < 1.25 || window.innerWidth < 900;
+      const tan = Math.tan(THREE.MathUtils.degToRad(this.baseFov) / 2);
+      const distance = Math.max(2.85 / ((narrow ? 0.30 : 0.43) * 2 * tan), 3.3 / (1.8 * tan * this.camera.aspect));
+      this.camera.position.set(0, narrow ? 2.45 : 3.05, distance);
+      this.camera.lookAt(0, narrow ? 1.18 - distance * tan * 0.19 : 1.46, 0);
+      if (this.camera.fov !== this.baseFov) {
+        this.camera.fov = this.baseFov;
+        this.camera.updateProjectionMatrix();
+      }
+      return;
+    }
     this.rig.update(dt, {
       player: this.player,
       speed: this.speed * this.timeScale,
@@ -1139,11 +1174,11 @@ export class Game {
       invulnerable: playing && (this.invulnerable || this.powers.landGrace > 0),
       dead: this.caught && (dying || gameover || this.state === 'revive'),
       riding: !gameover && !this.caught,
-      speed: viewSpeed,
+      speed: this.state === 'intro' ? 12 * THREE.MathUtils.smoothstep(this.opening.time, 2.26, 2.94) : viewSpeed,
       speedK: speedK(viewSpeed),
       events: this.frameEvents, // v3: 'jump', 'land', 'lane', 'coin', 'hit' ... since the last frame
       state: this.state,
-      previewYaw: preview ? preview.yaw : undefined,
+      previewYaw: preview ? preview.yaw : this.state === 'menu' ? 2.82 + Math.sin(this.clock * 0.85) * 0.19 : undefined,
       power: {
         magnet: this.powers.active('magnet'),
         board: this.powers.active('board'),
@@ -1173,7 +1208,7 @@ export class Game {
     }
 
     // Snow spray behind the board / water spray and wake behind the pedal boat
-    if ((playing || this.state === 'menu') && this.player.grounded && dt > 0 && preview?.kind !== 'bear') this.emitRideParticles();
+    if ((playing || this.state === 'menu' || (this.state === 'intro' && this.opening.time > 2.50)) && this.player.grounded && dt > 0 && preview?.kind !== 'bear') this.emitRideParticles();
     if ((playing || this.state === 'menu') && dt > 0 && preview?.kind !== 'bear') this.emitTrail();
     if (this.bearView.root.visible && BIOMES[this.biome].water && dt > 0 && Math.random() < 0.6) {
       const z = this.bearView.root.position.z;
@@ -1203,6 +1238,9 @@ export class Game {
     this.frameEvents.length = 0;
 
     this.updateCamera(dt);
+    if (this.state === 'intro') {
+      this.opening.draw(this.playerView, this.bearView, this.camera, dt, this.sfx);
+    }
 
     if (playing || dying) {
       this.ui.setHud(this.score, this.coinsCollected, Math.round(viewSpeed * 3), this.crownsCollected);
@@ -1253,7 +1291,10 @@ export class Game {
     // v3 "hit stop": the picture freezes for a few hundredths of a second when the player is hit
     const frozen = this.hitStop > 0;
     if (frozen) this.hitStop = Math.max(0, this.hitStop - real);
-    else if (this.state === 'playing' || this.state === 'dying') this.advance(dt);
+    else if (this.state === 'intro') {
+      this.opening.time += dt;
+      if (this.opening.time >= DURATION) this.finishIntro();
+    } else if (this.state === 'playing' || this.state === 'dying') this.advance(dt);
     this.render(frozen || this.state === 'paused' || this.state === 'revive' ? 0 : dt); // frozen picture behind those screens
     this.trackFps(real);
   }

@@ -1,8 +1,10 @@
+import { portrait } from './portraits.js';
 import { CFG } from '../config.js';
 import { COSMETICS, KINDS, KIND_NAMES, findItem, owns } from '../logic/cosmetics.js';
 import { canAfford, formatCost } from '../logic/economy.js';
 import * as Missions from '../logic/missions.js';
 import * as Pass from '../logic/battlepass.js';
+import './pass.css';
 import { daysUntilNextWeek } from '../logic/dates.js';
 import { h, onTap, pct } from './dom.js';
 
@@ -315,22 +317,24 @@ export class MetaScreens {
     const info = this.meta.passInfo();
     const pass = this.meta.pass;
     const e = this.el;
-    e.passSeason.textContent = info.name;
-    e.passDays.textContent = info.daysLeft === 1 ? 'Ultima zi a sezonului' : `Mai sunt ${info.daysLeft} zile`;
-    e.passTier.textContent = `Treapta ${info.tier} din ${CFG.pass.tiers}`;
-    e.passXp.textContent = info.done ? 'Pass terminat!' : `${info.into} / ${info.need} XP până la treapta următoare`;
+    const [season, title] = info.name.split(': ');
+    e.passSeason.replaceChildren(h('small', { text: season }), h('span', { text: title }));
+    e.passDays.textContent = info.daysLeft === 1 ? 'Ultima zi' : `Încă ${info.daysLeft} zile`;
+    e.passTier.textContent = `Treapta ${info.tier} / ${CFG.pass.tiers}`;
+    e.passXp.textContent = info.done ? 'Pass terminat!' : `${info.into} / ${info.need} XP`;
     e.passFill.style.width = pct(info.done ? 1 : info.into / info.need);
     const canBuy = canAfford(this.meta.wallet, { crowns: CFG.pass.premiumCost });
     e.passPremium.hidden = info.premium;
-    e.passPremium.textContent = `Deblochează pista premium · ${CFG.pass.premiumCost} 👑`;
+    e.passPremium.textContent = `Premium · ${CFG.pass.premiumCost} 👑`;
+    e.passPremium.setAttribute('aria-label', `Deblochează pista premium cu ${CFG.pass.premiumCost} de coroane`);
     e.passPremium.disabled = !canBuy;
     e.passClaimAll.disabled = info.claimable === 0;
     e.passClaimAll.textContent = info.claimable ? `Revendică tot (${info.claimable})` : 'Revendică tot';
     e.passNote.textContent = info.premium
-      ? 'Pista premium este deblocată în acest sezon.'
+      ? 'Ai acces la ambele piste în acest sezon.'
       : canBuy
-        ? 'Pista premium se cumpără doar cu Coroane câștigate în joc. Nu există plăți cu bani reali.'
-        : `Îți mai trebuie ${CFG.pass.premiumCost - this.meta.wallet.crowns} 👑. Coroanele vin din misiuni, din pass și, rar, din curse. Nu există plăți cu bani reali.`;
+        ? 'Deblochează Premium cu coroanele câștigate în joc.'
+        : `Mai ai nevoie de ${CFG.pass.premiumCost - this.meta.wallet.crowns} 👑. Le câștigi în joc.`;
     const reached = info.tier;
 
     // The two big rewards of the season (the only skins of the pass), always in view at the top.
@@ -342,11 +346,11 @@ export class MetaScreens {
       const claimed = pass.claimed[track].includes(f.tier);
       const can = Pass.canClaim(pass, f.tier, track);
       const locked = track === 'premium' && !pass.premium;
-      const state = claimed ? 'Al tău ✓' : can ? 'Gata de revendicat!' : locked ? `🔒 Premium · treapta ${f.tier}` : `Treapta ${f.tier} · mai ai ${Math.max(0, f.tier - reached)}`;
+      const state = claimed ? 'Al tău ✓' : can ? 'Revendică ↓' : `${locked ? '🔒 ' : ''}Treapta ${f.tier} ↓`;
       e.passFeatured.appendChild(
         onTap(
           h('button', { class: `feat ${track}${claimed ? ' claimed' : ''}${can ? ' can' : ''}`, attrs: { type: 'button', 'data-feat': track } }, [
-            h('span', { class: 'feat-ico', text: KIND_ICON[f.item.kind] }),
+            h('span', { class: `feat-ico prize-${f.item.kind}`, attrs: { 'aria-hidden': true } }),
             h('span', { class: 'feat-body' }, [
               h('span', { class: 'feat-track', text: track === 'free' ? 'Gratuit' : 'Premium' }),
               h('span', { class: 'feat-name', text: it?.name ?? '' }),
@@ -369,7 +373,9 @@ export class MetaScreens {
         const r = row[track];
         const big = !!r.item && (r.item.kind === 'boy' || r.item.kind === 'bear');
         const cls = `cell ${track}${claimed ? ' claimed' : ''}${can ? ' can' : ''}${lockedPremium ? ' locked' : ''}${big ? ' big' : ''}`;
-        const icon = h('span', { class: `cell-ico${r.coins ? ' coin' : ''}`, text: r.coins ? '' : r.crowns ? '👑' : findItem(r.item.kind, r.item.id)?.glyph || KIND_ICON[r.item.kind] });
+        const art = r.coins ? 'coins' : r.crowns ? 'crowns' : r.item.kind;
+        const glyph = art === 'emoji' ? findItem(r.item.kind, r.item.id)?.glyph : art === 'trail' ? KIND_ICON.trail : '';
+        const icon = h('span', { class: `cell-ico prize-${art}`, text: glyph, attrs: { 'aria-hidden': true } });
         const label = h('span', { class: 'cell-reward', text: cellLabel(r) });
         const attrs = { 'data-tier': row.tier, 'data-track': track };
         if (can) {
@@ -378,7 +384,7 @@ export class MetaScreens {
         const state = claimed ? '✓' : lockedPremium ? '🔒' : '';
         return h('div', { class: cls, attrs }, [icon, label, h('span', { class: 'cell-state', text: state })]);
       });
-      const li = h('li', { class: `pass-row${row.tier <= reached ? ' reached' : ''}${row.tier === focus ? ' current' : ''}`, attrs: { 'data-tier': row.tier } }, [h('span', { class: 'tier-num', text: row.tier }), ...cells]);
+      const li = h('li', { class: `pass-row${row.tier <= reached ? ' reached' : ''}${row.tier === focus ? ' current' : ''}`, attrs: { 'data-tier': row.tier } }, [h('span', { class: 'tier-num' }, [h('b', { text: row.tier })]), ...cells]);
       li.style.setProperty('--i', String(Math.min(12, Math.abs(row.tier - focus)))); // stagger of the opening animation
       list.appendChild(li);
     }
@@ -463,7 +469,9 @@ export class MetaScreens {
       list.appendChild(
         onTap(
           h('button', { class: `card${this.selected === it.id ? ' on' : ''}${own ? ' own' : ''}${equipped ? ' equipped' : ''}`, attrs: { type: 'button', 'data-item': it.id } }, [
-            h('span', { class: 'card-ico', text: it.glyph || KIND_ICON[kind] }),
+            kind === 'boy' || kind === 'bear'
+              ? h('span', { class: 'bust', attrs: { 'aria-hidden': 'true' } }, [portrait(it.id)])
+              : h('span', { class: 'card-ico', text: it.glyph || KIND_ICON[kind] }),
             h('span', { class: 'card-name', text: it.name }),
             h('span', { class: 'card-tag', text: tag }),
           ]),
@@ -475,6 +483,7 @@ export class MetaScreens {
         ),
       );
     }
+    list.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const it = findItem(kind, this.selected) ?? COSMETICS[kind][0];
     const own = owns(cos, kind, it.id);
     const equipped = cos.equipped[kind] === it.id;

@@ -1,7 +1,6 @@
 /**
- * The real sign-in service and cloud: Firebase Authentication (Google, Apple) + Firestore.
- * Implements the two interfaces of account.js. The Firebase SDK is loaded only when a project is
- * configured (src/cloud/config.js), so guests never download it.
+ * Firebase Authentication (Google or email) and Firestore saves.
+ * Implements the two interfaces of account.js.
  *
  * Cloud layout: one document per account, `saves/{uid}` = {data: <the save document as JSON text>,
  * rev: <revision>, updatedAt: <server time>}. With the rules from the README only the owner can
@@ -18,12 +17,22 @@
 export async function createFirebaseCloud(config, providers) {
   const [{ initializeApp }, A, F] = await Promise.all([import('firebase/app'), import('firebase/auth'), import('firebase/firestore/lite')]);
   const app = initializeApp(config);
+  return firebaseServices(A, F, app, providers);
+}
+
+// Keep SDK calls injectable so the real adapter can be tested without opening a popup.
+export function firebaseServices(A, F, app, providers) {
   const auth = A.getAuth(app);
+  auth.languageCode = 'ro';
   const db = F.getFirestore(app);
   const ref = (uid) => F.doc(db, 'saves', uid);
   const scoreRef = (uid) => F.doc(db, 'scores', uid);
   // (never the e-mail address: the name is shown to everybody in the leaderboard)
-  const toUser = (u) => (u ? { uid: u.uid, name: u.displayName || 'Jucător', provider: (u.providerData?.[0]?.providerId || '').replace('.com', '') } : null);
+  const toUser = (u) => {
+    if (!u) return null;
+    const provider = u.providerData?.find(p => p.providerId === 'google.com')?.providerId || u.providerData?.[0]?.providerId || '';
+    return { uid: u.uid, name: u.displayName || 'Jucător', provider: provider === 'password' ? 'email' : provider.replace('.com', '') };
+  };
   const makeProvider = (id) => {
     if (id === 'google') return new A.GoogleAuthProvider();
     if (id === 'apple') {
@@ -33,16 +42,32 @@ export async function createFirebaseCloud(config, providers) {
     }
     return null;
   };
-  const reasonOf = (code) =>
-    code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/user-cancelled'
-      ? 'cancelled'
-      : code === 'auth/network-request-failed'
-        ? 'offline'
-        : code === 'auth/popup-blocked'
-          ? 'popup'
-          : code === 'auth/operation-not-allowed' || code === 'auth/unauthorized-domain'
-            ? 'unavailable'
-            : 'error';
+  const reasonOf = (code) => ({
+    'auth/popup-closed-by-user': 'cancelled',
+    'auth/cancelled-popup-request': 'cancelled',
+    'auth/user-cancelled': 'cancelled',
+    'auth/network-request-failed': 'offline',
+    'auth/popup-blocked': 'popup',
+    'auth/operation-not-supported-in-this-environment': 'browser',
+    'auth/account-exists-with-different-credential': 'other-provider',
+    'auth/user-disabled': 'disabled',
+    'auth/invalid-api-key': 'configuration',
+    'auth/configuration-not-found': 'configuration',
+    'auth/app-not-authorized': 'configuration',
+    'auth/invalid-login-credentials': 'credentials',
+    'auth/missing-password': 'credentials',
+    'auth/unauthorized-domain': 'domain',
+    'auth/operation-not-allowed': 'unavailable',
+    'auth/invalid-email': 'address',
+    'auth/invalid-credential': 'credentials',
+    'auth/user-not-found': 'credentials',
+    'auth/wrong-password': 'credentials',
+    'auth/weak-password': 'weak',
+    'auth/password-does-not-meet-requirements': 'weak',
+    'auth/email-already-in-use': 'registration',
+    'auth/too-many-requests': 'wait',
+    'auth/web-storage-unsupported': 'storage',
+  })[code] || 'error';
 
   return {
     auth: {
@@ -51,15 +76,49 @@ export async function createFirebaseCloud(config, providers) {
         await auth.authStateReady?.();
       },
       onChange(cb) {
-        A.onAuthStateChanged(auth, (u) => cb(toUser(u)));
+        // Wait for the first auth event before opening the welcome dialog. Do not
+        // wait on a Firestore round trip, which can be slow on a mobile connection.
+        return new Promise((resolve, reject) => {
+          A.onAuthStateChanged(auth, (u) => {
+            cb(toUser(u));
+            resolve();
+          }, reject);
+        });
       },
-      async signIn(id) {
-        const provider = makeProvider(id);
-        if (!provider) return { ok: false, reason: 'unavailable' };
+      async signIn(id, credentials) {
+        if (!providers.includes(id)) return { ok: false, reason: 'unavailable' };
+        if (globalThis.navigator?.onLine === false) return { ok: false, reason: 'offline' };
         try {
-          await A.signInWithPopup(auth, provider);
+          if (id === 'email') {
+            const { password, mode } = credentials ?? {};
+            const email = credentials?.email?.trim();
+            if (!email) return { ok: false, reason: 'address' };
+            if (mode === 'reset') {
+              await A.sendPasswordResetEmail(auth, email);
+            } else if (!password) {
+              return { ok: false, reason: 'credentials' };
+            } else if (mode === 'register') {
+              const { user } = await A.createUserWithEmailAndPassword(auth, email, password);
+              // Avoid using the address on the public leaderboard.
+              // The account is already created. A profile sync failure must not prompt another signup.
+              try {
+                await A.updateProfile(user, { displayName: 'Jucător' });
+                await user.getIdToken(true);
+              } catch { /* Retry before the first score submission. */ }
+            } else if (mode === 'login') {
+              await A.signInWithEmailAndPassword(auth, email, password);
+            } else {
+              return { ok: false, reason: 'unavailable' };
+            }
+          } else {
+            const provider = makeProvider(id);
+            if (!provider) return { ok: false, reason: 'unavailable' };
+            // Open synchronously from the tap. Cross-site redirect storage is blocked on iOS.
+            await A.signInWithPopup(auth, provider);
+          }
           return { ok: true };
         } catch (e) {
+          if (credentials?.mode === 'reset' && e?.code === 'auth/user-not-found') return { ok: true };
           return { ok: false, reason: reasonOf(e?.code) };
         }
       },
@@ -100,6 +159,11 @@ export async function createFirebaseCloud(config, providers) {
       },
       async submitScore(uid, { score }) {
         // The server rules require the row to carry exactly the name of the signed-in account.
+        const current = auth.currentUser;
+        if (current?.uid === uid && !current.displayName && current.providerData.some(p => p.providerId === 'password')) {
+          await A.updateProfile(current, { displayName: 'Jucător' });
+          await current.getIdToken(true);
+        }
         const name = auth.currentUser?.uid === uid ? auth.currentUser.displayName : null;
         if (!name) throw new Error('no account name');
         return F.runTransaction(db, async (tx) => {

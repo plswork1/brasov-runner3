@@ -110,17 +110,25 @@ export function snowPatch(material, { strength = 1 } = {}) {
     uniforms: { uSpark: { value: strength } },
     out: /* glsl */ `
       {
-        vec2 sp = vec2(vGW.x, vGW.z - uDist) * 7.0;
+        vec2 piste = vec2(vGW.x, vGW.z - uDist);
+        vec2 sp = piste * 7.0;
         vec2 cell = floor(sp);
         float h = gHash(cell);
         float dd = length(cameraPosition - vGW);
         float on = step(0.93, h) * (1.0 - smoothstep(9.0, 34.0, dd));
         float tw = pow(max(0.0, sin(uTime * (2.0 + h * 4.0) + h * 80.0)), 6.0);
         vec2 f = fract(sp) - 0.5;
-        float pt = smoothstep(0.32, 0.0, length(f + (vec2(gHash(cell + 7.0), gHash(cell + 3.0)) - 0.5) * 0.4));
+        float pt = 1.0 - smoothstep(0.0, 0.32, length(f + (vec2(gHash(cell + 7.0), gHash(cell + 3.0)) - 0.5) * 0.4));
         outgoingLight += vec3(0.9, 0.97, 1.0) * on * tw * pt * 5.0 * uSpark;
         // faint cool tint in the unlit (shadowed) parts: ambient light is bluer than the sun
         outgoingLight *= vec3(0.985, 0.995, 1.015);
+        // Bands of blue shade break up the white descent and emphasize speed.
+        float shade = gNoise(piste * vec2(0.055, 0.09) + vec2(0.0, piste.x * 0.047));
+        outgoingLight *= mix(vec3(0.74, 0.84, 0.98), vec3(1.0), smoothstep(0.16, 0.62, shade));
+        // Two pairs of shallow ski grooves outside the lanes, fading before they alias.
+        float groove = abs(abs(abs(piste.x) - 3.80 - 0.09 * sin(piste.y * 0.43)) - 0.13);
+        float furrow = (1.0 - smoothstep(0.014, 0.065, groove)) * (1.0 - smoothstep(12.0, 32.0, dd));
+        outgoingLight *= 1.0 - vec3(0.23, 0.18, 0.10) * furrow;
       }`,
   });
   return material;

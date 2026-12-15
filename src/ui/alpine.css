@@ -1,0 +1,154 @@
+/* Alpine palette shared by the lobby, overlays and collection. */
+:root { --deep:#071d42; --line:#83d7ff70; --ice:#b8efff; }
+.panel {
+  background:linear-gradient(160deg,#165a9bf7,#0b3269f7 42%,#071d42fa);
+  border:2px solid var(--line);
+  box-shadow:inset 0 2px #ffffff38,0 5px 0 #071c40,0 12px 28px #02153459;
+  scrollbar-width:thin;
+  scrollbar-color:#69cafa66 transparent;
+}
+button:focus-visible, summary:focus-visible {outline:3px solid #fff;outline-offset:2px}
+.panel-title,.board-title,.nav-btn,.hud-score {text-shadow:0 2px #082048}
+.btn,.tab,.tabs,.back-btn,.chip-row .level-chip {border-radius:13px}
+.btn.primary,.tab.on {background:linear-gradient(#47ddff,#0b97e1 60%,#0869b8);text-shadow:0 2px #095993}
+.chip,.hud-chip,.account-chip {background:#061f49da;box-shadow:inset 0 0 0 1px var(--line),0 2px 0 #051b40}
+.hud-score {font-style:italic;filter:drop-shadow(0 2px 1px #082048)}
+.menu-grid .menu-main {
+  background:none;border:0;box-shadow:none;padding:10px 8px;
+  text-shadow:0 2px 3px #041e47;
+}
+.menu-main .account-chip {max-width:40%;margin-right:6px;vertical-align:middle}
+.menu-main .wallet {display:inline-flex;vertical-align:middle}
+.brand {width:86%;margin:0 auto 22px;transform:rotate(-5deg) skewX(-8deg);container-type:inline-size}
+.brand svg {display:block;width:94%;margin:0 auto -12%}
+.brand .title {
+  font:1000 23cqw/.96 "Arial Black","Segoe UI",sans-serif;
+  letter-spacing:-.06em;
+  background:none;color:white;-webkit-text-stroke:.115em #07234c;
+  paint-order:stroke fill;
+  text-shadow:0 .055em #7ddcfa,0 .105em #06224e;
+  animation:none;
+}
+.brand .title span {color:#ffdc3d;text-shadow:0 .055em #fa8c17,0 .115em #071936}
+.level-pick-wrap,.menu-main .controls[open] {
+  background:linear-gradient(150deg,#123f79f7,#081f49ef);
+  padding:10px 8px 11px;border:1px solid var(--line);border-radius:17px;
+  box-shadow:0 3px #051c3d;
+}
+.level-pick-label {color:var(--ice);opacity:1;margin-bottom:9px}
+.level-pick {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.level-pick .level-chip {
+  flex-direction:column;justify-content:center;gap:3px;
+  border-radius:11px;padding:5px 0;font-size:clamp(9px,2.7vw,11px);
+  background:linear-gradient(#226ab4,#124583);box-shadow:inset 0 1px 1px #81d8ff,0 2px #041b45;
+}
+.level-pick .level-chip b {width:100%;height:31px;background:transparent url('./routes.svg') 0 center/500% 100% no-repeat;border-radius:0;color:transparent}
+.level-pick [data-level="1"] b {background-position:25%}
+.level-pick [data-level="2"] b {background-position:50%}
+.level-pick [data-level="3"] b {background-position:75%}
+.level-pick [data-level="4"] b {background-position:100%}
+.level-pick .level-chip.on {background:linear-gradient(#fff18a,#ffb313);box-shadow:0 2px #bc5807,inset 0 0 0 2px #fffaac;transform:translateY(-2px)}
+#btn-play {
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  font:italic 1000 28px/1 "Segoe UI",sans-serif;letter-spacing:.025em;
+  background:linear-gradient(#ffeb67,#ffca20 53%,#ffb20e 54%,#ff9912);
+  border:3px solid #fff397;border-radius:18px;
+  color:#112956;text-shadow:0 1px #fff59e;animation:none;
+  box-shadow:0 5px #bf5304,0 8px #081f4d,0 12px 18px #0413324d;
+  margin:14px 0 19px;
+}
+#btn-play:before {content:"";border:10px solid transparent;border-left:16px solid currentColor;border-right:0}
+#btn-play:active {transform:translateY(4px);box-shadow:0 2px #bf5304,0 5px #081f4d}
+.nav-btn {background:linear-gradient(#218bd7,#155299);box-shadow:inset 0 2px #8ce2ff,0 4px #071f4b;border:2px solid #103e76}
+.nav-ico {width:38px;height:38px;filter:drop-shadow(0 2px 1px #061842aa)}
+#btn-pass {background:linear-gradient(#9866ec,#542fb0);box-shadow:inset 0 2px #db96ff,0 4px #071f4b}
+.controls summary,.menu-foot .link-btn {
+  display:inline-block;cursor:pointer;background:#061e43d9;color:#fff;border-radius:12px;
+  padding:6px 12px;font-size:12px;font-weight:700;text-decoration:none;
+}
+.controls summary::before {content:'⌨  '}
+.controls[open] summary {margin-bottom:8px}
+.menu-foot {gap:6px}
+#app-version {font-size:10px;font-weight:700;text-shadow:0 1px 3px #00112c,0 0 5px #00112c}
+.side-card {
+  background:linear-gradient(115deg,#492399,#7142cb 66%,#bb74f4);padding:15px;
+  box-shadow:inset 0 0 0 2px #e0b0ff99,0 4px #23165b;
+}
+.side-title {font-size:21px;color:#ffe358;font-style:italic;text-shadow:0 2px #36156b}
+.side-sub {opacity:1}
+.side-card .xp-bar span {background:linear-gradient(#fff589,#ffb615)}
+.menu-side .board-title {text-align:left;color:var(--ice);opacity:1;font-size:12px;margin:21px 0 9px}
+.side-missions li,.mission {padding:10px;border:1px solid #7bbdff35;background:#05204a77;margin-bottom:5px}
+.side-missions b {color:#ffdf53}
+.mission {margin-top:7px}
+.card {background:linear-gradient(155deg,#2577bd,#12467e);border:1px solid #80d5ff60;padding:6px 4px;box-shadow:0 3px #041d42}
+.card:nth-child(3n+2){background:linear-gradient(155deg,#715bc8,#36347c)}
+.card:nth-child(3n){background:linear-gradient(155deg,#1f99ad,#07536d)}
+.card.on {border-color:#fff188;box-shadow:inset 0 0 0 2px #ffbd23,0 3px #b46b0b}
+.bust {display:block;width:clamp(50px,9vh,86px);aspect-ratio:1;overflow:hidden;filter:drop-shadow(0 2px 1px #03153770)}
+.card.on .bust {transform:scale(1.06)}
+.wardrobe-info {background:#071d4299;border-radius:14px;padding:10px;margin-top:5px}
+.wardrobe-info b {color:#ffe66c}
+@media (min-width:900px) and (min-aspect-ratio:5/4) {
+  .menu-grid {grid-template-columns:minmax(324px,376px) 1fr minmax(265px,335px)}
+  .menu-grid .menu-main,.menu-grid .menu-side {min-height:0}
+  .menu-grid {grid-template-rows:minmax(0,1fr)}
+}
+@media (width < 900px),(aspect-ratio < 5/4) {
+  .screen.menu {background:linear-gradient(#0a376b80,transparent 35%,transparent 55%,#051733b0);backdrop-filter:none}
+  .menu-grid {border-radius:0;scrollbar-width:none;padding-bottom:8px}
+  .menu-main .brand {width:min(60%,27vh);margin-bottom:max(12px,calc(59dvh - 48px - min(37vw,17vh)))}
+  .menu-main .controls:not([open]) {float:left;margin:6px 0}
+  .menu-grid .menu-main {padding:4px}
+  .menu-nav {gap:4px}
+  .nav-btn {font-size:11px;padding:6px 0}
+  .nav-ico {width:30px;height:30px}
+  #btn-play {padding:10px;font-size:24px}
+}
+@media (max-height:720px) {
+  .brand {width:66%;margin-bottom:15px}
+  .level-pick-wrap {padding:6px}
+  .level-pick-label {margin-bottom:4px}
+  .nav-ico {height:29px;width:29px}
+  #btn-play {padding:9px}
+  .menu-main .controls {margin:9px 0 3px}
+  .bust {width:44px}
+}
+@media (max-height:620px) {
+  .screen.wardrobe .panel.sheet {overflow-y:auto}
+  .wardrobe-info,.sheet .card-list {flex-shrink:0}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .nav-btn,.card,.level-chip,.side-card,.bust {transition:transform .17s ease,filter .17s}
+  .nav-btn:hover,.card:hover,.side-card:hover,.level-pick .level-chip:hover {transform:translateY(-3px);filter:brightness(1.12)}
+  .card.on .bust {animation:pop-in .28s ease-out}
+  @keyframes pop-in {from {transform:translateY(6px) scale(.86)}}
+}
+
+#skip-intro {
+  position:absolute; right:calc(16px + var(--safe-right)); bottom:calc(20px + var(--safe-bottom));
+  border:2px solid #92def9; border-radius:16px; background:#082554e8; color:white;
+  font:800 14px system-ui; padding:12px 18px; box-shadow:0 4px #041633;
+  cursor:pointer; touch-action:manipulation; z-index:12;
+}
+#skip-intro span { color:var(--gold); margin-left:6px; }
+#skip-intro:active { transform:translateY(3px) }
+
+#screen-login { touch-action:pan-y; }
+#screen-login .panel { width:min(94vw,388px); padding:22px 18px; overflow-y:auto; }
+#screen-login .btn { min-height:46px; letter-spacing:.01em; }
+#screen-login .login-btn.email { background:linear-gradient(#248dd2,#1264b9); }
+#email-form label { display:block; text-align:left; font-size:14px; font-weight:700; margin:10px 0; }
+#email-form input {
+  display:block; width:100%; margin-top:5px; background:#071f44; color:white; padding:12px;
+  border:1px solid #78caff; border-radius:12px; font:16px system-ui; touch-action:manipulation;
+  user-select:text; -webkit-user-select:text;
+}
+#email-form input:focus { outline:2px solid #ffe572; }
+#email-form .link-btn { min-height:44px; margin:0 4px; }
+#login-msg { color:#ffea9b; }
+#screen-login:has(#email-form:not([hidden])) .login-art { visibility:hidden; height:20px; }
+@media(max-height:540px) {
+  #screen-login .login-art, #screen-login #login-note { display:none; }
+  #screen-login .panel { padding-top:45px; }
+}

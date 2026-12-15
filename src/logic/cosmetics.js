@@ -15,7 +15,7 @@ export const KIND_NAMES = Object.freeze({ boy: 'Băiatul', bear: 'Ursul', trail:
 export const COSMETICS = Object.freeze({
   boy: [
     { id: 'clasic', name: 'Clasic', desc: 'Geaca roșie și fularul galben de la prima cursă.', price: null },
-    { id: 'schior', name: 'Schior din Poiana', desc: 'Combinezon de concurs, cască și dosar cu numărul 7.', price: { coins: 1500 } },
+    { id: 'schior', name: 'Schior din Poiana', desc: 'Combinezon de concurs, cască și dorsal cu numărul 7.', price: { coins: 1500 } },
     { id: 'salvamont', name: 'Salvamontist', desc: 'Echipament Salvamont: cruce albă, rucsac și frontală.', price: { crowns: 30 } },
     { id: 'junii', name: 'Junele Brașovului', desc: 'Costum de sărbătoare al Junilor din Șchei, cu căciulă și brâu tricolor.', price: { crowns: 45 } },
     { id: 'stegar', name: 'Stegarul', desc: 'Galben-negru din cap până-n picioare, ca suporterii din Brașov.', price: { coins: 3000 } },

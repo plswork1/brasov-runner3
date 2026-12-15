@@ -1,3 +1,22 @@
+## Brașov Runner 3.6.0
+
+Pentru telefon, servește conținutul din docs/ prin HTTPS. În Firebase Authentication, activează Google și Email/Password și adaugă domeniul public al jocului la Authorized domains. Pentru GitHub Pages al acestui proiect domeniul este plswork1.github.io. Verifică și domeniul linkurilor de resetare a parolei. Nu introduce chei private în codul web.
+
+Deschide jocul în Safari sau Chrome, în afara browserului intern al altor aplicații. La prima vizită poți alege Google, e-mail sau invitat. Dacă ai mai jucat, folosește butonul de cont din meniu. Fișierul HTML deschis local rulează ca invitat. În aplicația Capacitor poți folosi e-mailul sau modul invitat. Pentru Google în aplicația nativă este necesară o integrare separată.
+
+În Tractorul, personajul urcă pe bicicletă. Pe Lacul Noua, hrănește trei rățuște. Pe toate traseele, ursul apare din spatele personajului.
+
+## Brașov Runner 3.5.0
+
+Fiecare hartă are o animație 3D de 3,15 secunde la începutul rundei. Pentru a intra imediat în cursă, folosește butonul Sari peste, Enter sau Space. Cu preferința de sistem pentru mișcare redusă, jocul pornește direct. Semnul de pe Tâmpa este BRASOV.
+
+## Brașov Runner 3.4.0
+
+- Pentru joc local fără server, deschide Brasov-Runner.html în browser cu WebGL activ. Progresul de invitat se păstrează local dacă browserul permite. Conturile și instalarea PWA sunt disponibile doar în versiunea web.
+- Pentru dezvoltare, rulează `npm ci` și `npm run dev`. Testele pornesc cu `npm test`.
+- `npm run portable` regenerează ediția HTML. `npm run build` generează aplicația web în dist/. Pentru publicare din docs/, copiază conținutul din dist/ în docs/ și păstrează .nojekyll.
+- Poiana folosește un reper local al pârtiei. Înclinarea vizuală variază cu distanța, fără a modifica viteza, gravitația sau coliziunile. Telecabina este decorativă.
+
 # Brașov Runner v3.2 🐻👑
 
 Joc de tip *endless runner* 3D pe trei culoare (ca Subway Surfers), cu tema **Brașov**: un băiat fuge de un urs prin cinci locuri din oraș, pe snowboard, pe skateboard, pe bicicletă și cu hidrobicicleta. Ursul aleargă, înoată sau te urmărește pe monociclu și pe un hidro-monociclu.
@@ -215,9 +234,9 @@ Pentru web, **Google H5 Games Ads** (Ad Placement API) are aceeași formă: `adB
 
 Înainte de a porni o rețea reală trebuie: cont și ID-uri de reclamă, formular de consimțământ (GDPR, de exemplu prin Google UMP), politică de confidențialitate și, pentru magazinele de aplicații, declarațiile despre date. Nimic din acestea nu este necesar pentru varianta de acum.
 
-## Conturi: Google sau invitat
+## Conturi pe web
 
-La prima pornire jocul întreabă cum vrei să joci: **Continuă cu Google** sau **Joacă ca invitat**. Din meniu, butonul cu omuleț deschide oricând conectarea sau contul.
+La prima pornire jocul întreabă cum vrei să joci: **Continuă cu Google**, **Continuă cu e-mail** sau **Joacă ca invitat**. Din meniu, butonul cu omuleț deschide oricând conectarea sau contul.
 
 - **Invitat:** progresul rămâne pe dispozitiv, ca până acum.
 - **Cont:** progresul (bănuți, Coroane, skinuri, pass, misiuni, Top 10) se salvează și în cont și îl regăsești pe orice dispozitiv.

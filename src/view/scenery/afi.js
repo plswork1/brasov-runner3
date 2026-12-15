@@ -440,49 +440,149 @@ const THEMES = {
   },
 };
 
-function shopTexture(s, seed) {
+function shopTexture(s, seed, aniso) {
   return canvasTexture(512, 240, (g, w, h) => {
     const r = rand(seed);
+    const top = 66;
     g.fillStyle = s.bg;
     g.fillRect(0, 0, w, h);
-    // sign band with the shop name (shrunk to fit long names)
+    // Satin lettering on a recessed, backlit fascia.
+    const steel = g.createLinearGradient(0, 0, 0, top);
+    steel.addColorStop(0, '#100b0e88');
+    steel.addColorStop(0.25, '#fff3d924');
+    steel.addColorStop(0.8, '#221a180a');
+    steel.addColorStop(1, '#1c100f6b');
+    g.fillStyle = steel;
+    g.fillRect(0, 0, w, top);
+    g.save();
     g.fillStyle = s.sign;
-    let size = 48;
-    g.font = `900 ${size}px ${s.font ?? SANS}`;
-    while (g.measureText(s.name).width > w - 40 && size > 20) {
-      size -= 2;
-      g.font = `900 ${size}px ${s.font ?? SANS}`;
-    }
+    g.shadowColor = s.sign;
+    g.shadowBlur = 7;
+    g.font = (s.font ? '600 45px ' : '800 39px ') + (s.font ?? SANS);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(s.name, w / 2, 34);
-    g.textBaseline = 'alphabetic';
-    // lit window
-    const top = 66;
-    const grad = g.createLinearGradient(0, top, 0, h);
-    grad.addColorStop(0, s.glow);
-    grad.addColorStop(1, '#f6efe6');
-    g.fillStyle = grad;
-    g.fillRect(14, top, w - 28, h - top - 6);
-    // what this shop sells
+    g.fillText(s.name, w / 2, 35, w - 80);
+    g.restore();
+
+    const glow = g.createLinearGradient(0, top, 0, h);
+    glow.addColorStop(0, '#473934');
+    glow.addColorStop(0.16, s.glow);
+    glow.addColorStop(0.8, '#dfc7ab');
+    glow.addColorStop(1, '#927c72');
+    g.fillStyle = glow;
+    g.fillRect(0, top, w, h - top);
+    for (let x = 0; x < w; x += 64) {
+      g.fillStyle = '#4f392519';
+      g.fillRect(x, top, 2, h - top);
+    }
+    g.save();
+    g.shadowColor = '#29131565';
+    g.shadowBlur = 4;
+    g.shadowOffsetY = 3;
     THEMES[s.theme](g, r, 14, w - 14, top, h - 6);
-    // glass mullions and the entrance
-    g.fillStyle = 'rgba(40,40,45,0.9)';
-    for (let x = 14; x <= w - 14; x += 124) g.fillRect(x - 3, top, 6, h - top);
-    g.fillStyle = 'rgba(255,255,255,0.14)';
-    g.fillRect(w / 2 - 50, top + 10, 100, h - top - 16);
-    // reflections
-    g.fillStyle = 'rgba(255,255,255,0.16)';
-    for (let i = 0; i < 5; i++) {
+    g.restore();
+    // Pool of light below each spotlight. Baked once, even on mobile.
+    for (let x = 32; x < w; x += 64) {
+      const beam = g.createRadialGradient(x, top + 8, 1, x, top + 8, 74);
+      beam.addColorStop(0, '#ffffedff');
+      beam.addColorStop(0.25, '#ffe4a983');
+      beam.addColorStop(1, '#ffc86b00');
+      g.fillStyle = beam;
+      g.fillRect(x - 74, top, 148, h - top);
+      g.fillStyle = '#fffefa';
+      g.fillRect(x - 6, top + 6, 12, 3);
+    }
+    const shade = g.createLinearGradient(0, 0, w, 0);
+    shade.addColorStop(0, '#342433af');
+    shade.addColorStop(0.18, '#24182200');
+    shade.addColorStop(0.49, '#221b2e44');
+    shade.addColorStop(0.82, '#24182200');
+    shade.addColorStop(1, '#342433af');
+    g.fillStyle = shade;
+    g.fillRect(0, top, w, h - top);
+  }, 1, 1, aniso);
+}
+
+// The back wall, illuminated header and both faces of the projecting sign share
+// one texture and one draw per tenant. Local +X always points into the gallery.
+function shopGeometry() {
+  const pos = [], uv = [];
+  function panel(x, y, z, dx, dz, height, top, bottom) {
+    for (const [u, v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
+      pos.push(x + u * dx, y + v * height, z + u * dz);
+      uv.push(0.01 + u * 0.98, 1 - (v ? top : bottom) / 240);
+    }
+  }
+  panel(-0.88, 0, 6, 0, -12, 3.9, 67, 239);
+  panel(0.14, 3.78, 5.79, 0, -11.58, 1.14, 2, 63);
+  panel(0.25, 3.55, 4.77, 1.94, 0, 0.56, 2, 63);
+  panel(2.19, 3.55, 4.63, -1.94, 0, 0.56, 2, 63);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function shopFrame() {
+  const parts = [];
+  const box = (x,y,z,dx,dy,dz,color) => parts.push(part(new THREE.BoxGeometry(dx,dy,dz), color,x,y,z));
+  // Blackened bronze, satin brass reveals and the blade sign supports.
+  box(-0.4, 2.45, 5.9, 1.33, 4.9, 0.2, 0x594139);
+  box(-0.4, 4.31, 0, 1.05, 1.22, 11.8, 0x443336);
+  box(1.22, 3.83, 4.7, 2.04, 0.64, 0.12, 0x342c30);
+  for (const x of [0.42, 2]) box(x, 4.53, 4.7, 0.046, 0.78, 0.046, 0x473731);
+  for (const z of [-5.79,-3.6,-1.45,1.45,3.6,5.79]) {
+    box(0, 1.87, z, 0.1, 3.74, 0.068, 0x655553);
+    box(0.055, 1.87, z, 0.02, 3.74, 0.038, 0xffdfa1);
+  }
+  for (const side of [-1,1]) {
+    box(-0.37, 0.11, 3.62*side, 1, 0.22, 4.36, 0x5d493f);
+    box(-0.37, 0.24, 3.62*side, 1, 0.05, 4.36, 0xffe6bf);
+    box(-0.25, 1.4, side*0.14, 0.06, 0.91, 0.05, 0xffdb94);
+  }
+  box(-0.33, 1.8, 0, 0.05, 3.6, 0.05, 0xa59c96);
+  box(-0.31, 3.37, 0, 0.07, 0.11, 2.9, 0x645146);
+  box(0.03, 3.71, 0, 0.38, 0.12, 11.8, 0xb18757);
+  return merged(parts);
+}
+// A shared alpine campaign on the suspended posters and the freestanding light boxes.
+function posterTexture(aniso) {
+  return canvasTexture(256, 384, (g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#14243d');
+    sky.addColorStop(0.52, '#457999');
+    sky.addColorStop(1, '#f2b492');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#ffcb81';
+    g.beginPath();
+    g.arc(157, 181, 65, 0, Math.PI * 2);
+    g.fill();
+    const r = rand(247);
+    for (let layer = 0; layer < 4; layer++) {
+      g.fillStyle = ['#e7e2db', '#70aec0', '#295371', '#132539'][layer];
       g.beginPath();
-      const x = r() * w;
-      g.moveTo(x, top);
-      g.lineTo(x + 30, top);
-      g.lineTo(x - 30, h);
-      g.lineTo(x - 60, h);
+      g.moveTo(0, h);
+      for (let x = 0; x <= w; x += 8) {
+        const y = 204 + 30 * layer + Math.sin(x / 47 + layer * 4) * 32 - r() * 12;
+        g.lineTo(x, y);
+      }
+      g.lineTo(w, h);
       g.fill();
     }
-  });
+    g.textAlign = 'center';
+    g.fillStyle = '#fff6e2';
+    g.font = 'bold 22px ' + SANS;
+    g.fillText('A F I', 128, 46);
+    g.font = 'bold 47px ' + SERIF;
+    g.fillText('Brașov', 128, 101);
+    g.font = 'bold 16px ' + SANS;
+    g.fillText('F A S H I O N   W E E K', 128, 351);
+    g.strokeStyle = '#fff0d9bb';
+    g.lineWidth = 2;
+    g.strokeRect(9, 9, w - 18, h - 18);
+  }, 1, 1, aniso);
 }
 
 function floorTexture(aniso) {
@@ -508,7 +608,7 @@ function floorTexture(aniso) {
         }
       }
     },
-    12,
+    8,
     12,
     aniso,
   );
@@ -534,6 +634,15 @@ export class AfiScenery extends Scenery {
     // v3: polished marble: the skylight and its beams are reflected as light streaks at grazing angles
     const floor = glossPatch(new THREE.MeshPhongMaterial({ map: floorTexture(this.aniso), specular: 0x6a5a48, shininess: 70 }), { ceilY: CEIL + 0.45, halfW: TRACK_HALF + 1.5 });
     this.ground(floor, null, { width: 40 });
+    // A slim brass border paired with a charcoal inlay along each edge of the run.
+    const inset = [];
+    for (const side of [-1, 1]) {
+      for (const [offset, width, color] of [[0, 0.1, 0x705952], [0.12, 0.04, 0xd49d61]]) {
+        inset.push(part(new THREE.PlaneGeometry(width, 256).rotateX(-Math.PI / 2),
+          color, side * (TRACK_HALF + offset), 0.012, -104));
+      }
+    }
+    this.group.add(new THREE.Mesh(merged(inset), lambertVC()));
     this._shops();
     this._levels();
     this._ceiling();
@@ -548,22 +657,48 @@ export class AfiScenery extends Scenery {
         const front = TRACK_HALF + 5 + lvl * 0.9;
         for (let i = 0; i < 22; i++) {
           const k = (i * 7 + lvl * 5 + (side > 0 ? 11 : 0)) % SHOPS.length; // 7 is coprime with 24: every row shows all the shops
-          by[k].push({ o: i * SHOP_W + (side > 0 ? 5 : 0), x: side * (front + 2), y: lvl * LEVEL_H, rot: side < 0 ? 0 : Math.PI });
+          by[k].push({ o: i * SHOP_W + (side > 0 ? 5 : 0), x: side * front, y: lvl * LEVEL_H, rot: side < 0 ? 0 : Math.PI });
         }
       }
     }
-    const geo = new THREE.BoxGeometry(4, LEVEL_H - 0.6, SHOP_W - 0.4).translate(0, (LEVEL_H - 0.6) / 2, 0);
-    const wall = new THREE.MeshLambertMaterial({ color: 0xe9e2d7 });
+    const geo = shopGeometry();
     SHOPS.forEach((s, k) => {
-      const front = new THREE.MeshBasicMaterial({ map: shopTexture(s, k + 9) }); // shop windows are lit: no shading
-      this.recycler(geo, [front, wall, wall, wall, wall, wall], by[k], span, 30);
+      const map = shopTexture(s, k + 9, this.aniso);
+      this.recycler(geo, new THREE.MeshBasicMaterial({ map }), by[k], span, 30);
     });
-    // white pilasters between the shops
-    const pil = [];
-    for (const side of [-1, 1]) for (let lvl = 0; lvl < 3; lvl++) for (let i = 0; i < 22; i++) pil.push({ o: i * SHOP_W + (side > 0 ? 5 : 0) + SHOP_W / 2, x: side * (TRACK_HALF + 5 + lvl * 0.9 + 0.1), y: lvl * LEVEL_H });
-    this.recycler(new THREE.BoxGeometry(0.5, LEVEL_H, 0.7).translate(0, LEVEL_H / 2, 0), new THREE.MeshLambertMaterial({ color: 0xf7f3ec }), pil, span, 30);
+    const all = by.flat();
+    this.recycler(shopFrame(), lambertVC(), all, span, 30);
+    // Close the gap above the last row where there is no balcony overhead.
+    const upper = all.filter(it => it.y === 2 * LEVEL_H);
+    this.recycler(new THREE.BoxGeometry(2.6, 2, SHOP_W).translate(1.05, 5.9, 0),
+      new THREE.MeshLambertMaterial({ color: 0xe7d6bc }), upper, span, 30);
+    const glass = canvasTexture(256, 128, (g, w, h) => {
+      const reflection = g.createLinearGradient(0, 0, w, 80);
+      for (const [stop, alpha] of [[0,0.2],[0.2,0.09],[0.23,0.45],[0.3,0.18],[0.6,0.04],[0.8,0.28],[1,0.06]]) {
+        reflection.addColorStop(stop, 'rgba(217,243,255,' + alpha + ')');
+      }
+      g.fillStyle = reflection;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = '#ffffff88';
+      g.fillRect(0, 20, w, 2);
+      for (let x = 4; x < w; x += 16) g.fillRect(x, 15, 5, 2);
+    }, 1, 1, this.aniso);
+    this.recycler(new THREE.PlaneGeometry(11.57, 3.63).rotateY(Math.PI / 2).translate(0, 1.83, 0),
+      new THREE.MeshBasicMaterial({ map: glass, transparent: true, depthWrite: false }), all, span, 30);
+    // Warm cove lighting and strips reflected in the brass trim.
+    const light = new THREE.Color(0xffdfaa).multiplyScalar(2.4);
+    const leds = merged([
+      part(new THREE.BoxGeometry(0.055, 0.045, 11.8), light, 0.23, 3.72),
+      part(new THREE.BoxGeometry(0.08, 0.035, 12), light, 1.23, 4.84),
+      part(new THREE.BoxGeometry(0.08, 0.035, 12), light, 2.26, 4.84),
+    ]);
+    this.recycler(leds, new THREE.MeshBasicMaterial({ vertexColors: true }), all, span, 30);
+    const pil = all.map(it => ({ ...it, o: it.o + SHOP_W / 2 }));
+    this.recycler(merged([
+      part(new THREE.BoxGeometry(0.52, LEVEL_H, 0.4), 0xede0cb, 0, LEVEL_H / 2),
+      part(new THREE.BoxGeometry(0.035, LEVEL_H, 0.15), 0xb48a5c, 0.27, LEVEL_H / 2),
+    ]), lambertVC(), pil, span, 30);
   }
-
   _levels() {
     const span = 24 * 11;
     const slabs = [];
@@ -589,14 +724,31 @@ export class AfiScenery extends Scenery {
       30,
     );
     this.recycler(new THREE.BoxGeometry(0.12, 0.08, 24), new THREE.MeshLambertMaterial({ color: 0xb8bcc2 }), rails, span, 30);
-    // a glass bridge between the two sides on the top level, now and then
-    const bridges = [{ o: 60 }, { o: 190 }].map((b) => ({ ...b, x: 0, y: LEVEL_H * 2 - 0.35 }));
-    const bridgeGeo = merged([
-      part(new THREE.BoxGeometry(TRACK_HALF * 2 + 6, 0.5, 4), 0xf6f2ea),
-      part(new THREE.BoxGeometry(TRACK_HALF * 2 + 6, 0.12, 0.1), 0xb8bcc2, 0, 1.35, 1.95),
-      part(new THREE.BoxGeometry(TRACK_HALF * 2 + 6, 0.12, 0.1), 0xb8bcc2, 0, 1.35, -1.95),
-    ]);
-    this.recycler(bridgeGeo, lambertVC(), bridges, span, 30, { cast: true });
+    // Wood-lined footbridges, with a glazed railing and warm light below.
+    const bridges = [31, 98, 167, 229].map((o, i) => ({
+      o, x: 0, y: LEVEL_H * (1 + i % 2) - 0.35,
+    }));
+    const width = (TRACK_HALF + 3.65) * 2;
+    const beam = [
+      part(new THREE.BoxGeometry(width, 0.56, 4), 0xf6f2ea),
+      part(new THREE.BoxGeometry(width, 0.11, 4), 0x653d2c, 0, -0.33),
+    ];
+    for (const z of [-1.94, 1.94]) {
+      beam.push(part(new THREE.BoxGeometry(width, 0.09, 0.11), 0x715249, 0, 1.35, z));
+      for (let i = -4; i <= 4; i++) {
+        beam.push(part(new THREE.BoxGeometry(0.055, 1.1, 0.055), 0x775946, i * width / 9, 0.8, z));
+      }
+    }
+    for (let z = -1.75; z <= 1.75; z += 0.5) {
+      beam.push(part(new THREE.BoxGeometry(width, 0.035, 0.39), 0xb57541, 0, -0.4, z));
+    }
+    this.recycler(merged(beam), lambertVC(), bridges, span, 30, { cast: true });
+    this.recycler(new THREE.BoxGeometry(width, 1.05, 0.03).translate(0, 0.8, 1.94),
+      new THREE.MeshPhongMaterial({ color: 0x96cedf, opacity: 0.44, transparent: true, depthWrite: false }),
+      bridges, span, 30);
+    this.recycler(new THREE.BoxGeometry(width, 0.04, 0.06).translate(0, -0.26, 2.01),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffdfaa).multiplyScalar(2.2) }),
+      bridges, span, 30);
     // round white columns
     const cols = [];
     for (const side of [-1, 1]) for (let i = 0; i < 11; i++) cols.push({ o: i * 24 + 12, x: side * (TRACK_HALF + 2.2) });
@@ -615,11 +767,29 @@ export class AfiScenery extends Scenery {
     const beams = [];
     for (let i = 0; i < 44; i++) beams.push({ o: i * 6, x: 0, y: CEIL });
     this.recycler(new THREE.BoxGeometry(TRACK_HALF * 2 + 4, 0.35, 0.25), new THREE.MeshLambertMaterial({ color: 0x9aa3ad }), beams, span, 30);
-    // hanging banners (fabric, swaying a little) high above the gallery
-    const banners = [];
-    const r = rand(33);
-    for (let i = 0; i < 12; i++) banners.push({ o: i * 22 + 7, x: (i % 2 ? 1 : -1) * (TRACK_HALF - 0.6), y: CEIL - 6.3, tint: [0xff4fa3, 0x5ad1ff, 0xffd166, 0x9b5de5][(r() * 4) | 0] });
-    this.recycler(new THREE.BoxGeometry(0.06, 5, 1.8).translate(0, 2.5, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), banners, span, 30, { tint: true });
+    // The light boxes sit outside the lanes, between the planters and benches.
+    const stands = [];
+    const prints = [];
+    for (let i = 0; i < 11; i++) {
+      const side = i % 2 ? 1 : -1;
+      const stand = { o: i * 24 + (side < 0 ? 10 : 21), x: side * (TRACK_HALF + 1.25), rot: -side * 0.25 };
+      stands.push(stand);
+      prints.push({ ...stand, y: 1.48 });
+      prints.push({ o: i * 24 + 7, x: -side * (TRACK_HALF - 0.5), y: 9.05, s: 2 });
+    }
+    this.recycler(merged([
+      part(new THREE.BoxGeometry(1.68, 0.2, 0.71), 0x4a3731, 0, 0.1),
+      part(new THREE.BoxGeometry(1.52, 2.38, 0.22), 0x2a2330, 0, 1.48),
+      part(new THREE.BoxGeometry(1.54, 0.08, 0.24), 0xf0cd91, 0, 0.26),
+    ]), lambertVC(), stands, span, 30);
+    this.recycler(new THREE.PlaneGeometry(1.39, 2.12).translate(0, 0, 0.12),
+      new THREE.MeshBasicMaterial({ map: posterTexture(this.aniso) }), prints, span, 30);
+    const supports = prints.filter(p => p.s);
+    this.recycler(merged([
+      part(new THREE.BoxGeometry(1.42, 0.06, 0.07), 0x665045, 0, 1.08, 0.1),
+      part(new THREE.BoxGeometry(0.02, 3.4, 0.02), 0x40393e, -0.57, 2.8, 0.1),
+      part(new THREE.BoxGeometry(0.02, 3.4, 0.02), 0x40393e, 0.57, 2.8, 0.1),
+    ]), lambertVC(), supports, span, 30);
   }
 
   _furniture() {
@@ -630,7 +800,7 @@ export class AfiScenery extends Scenery {
     for (const side of [-1, 1]) {
       for (let i = 0; i < 11; i++) {
         palms.push({ o: i * 24 + 4 + (side > 0 ? 8 : 0), x: side * (TRACK_HALF + 1.2), s: 0.85 + r() * 0.2, rot: r() * 6 });
-        benches.push({ o: i * 24 + 18 + (side > 0 ? -6 : 0), x: side * (TRACK_HALF + 1.0), rot: side < 0 ? 0 : Math.PI });
+        benches.push({ o: i * 24 + (side > 0 ? 5 : 18), x: side * (TRACK_HALF + 1.0), rot: side < 0 ? 0 : Math.PI });
       }
     }
     const palm = [part(new THREE.CylinderGeometry(0.7, 0.55, 0.9, 10), 0xd9d2c6, 0, 0.45, 0), part(new THREE.CylinderGeometry(0.1, 0.14, 2.2, 6), 0x7a5a3a, 0, 2.0, 0)];

@@ -220,6 +220,11 @@ export class World {
     GFX.uDist.value = distance;
     this.skyU.uTime.value = t;
     this.active.update(distance, dt, t, cam);
+    // Physics and all rendered entities share the tangent frame of the piste.
+    // The true horizon and plumb verticals therefore lean back by the grade.
+    const grade = this.active.grade || 0;
+    this.sky.rotation.x = grade;
+    cam.userData.grade = grade;
 
     if (this.marks.visible) {
       let k = 0;
@@ -246,7 +251,7 @@ export class World {
         const j = i * 3;
         arr[j + 1] -= (fall + (i % 5) * (pollen ? 0.05 : 0.25)) * dt;
         arr[j] += Math.sin(t * 0.8 + this.snowSeed[i]) * (pollen ? 0.8 : 0.35) * dt;
-        arr[j + 2] += speed * dt * 0.9;
+        arr[j + 2] += (speed * 0.9 - fall * Math.sin(grade)) * dt;
         if (arr[j + 1] < 0 || arr[j + 2] > 12) {
           arr[j] = (Math.random() - 0.5) * 50;
           arr[j + 1] = pollen ? 1 + Math.random() * 9 : 14 + Math.random() * 8;

@@ -1,0 +1,196 @@
+/* Pass-ul Tâmpa. The road and the two tracks share an axis, even as the list scrolls. */
+#screen-pass .panel.wide {
+  --axis: clamp(42px, 13vw, 68px);
+  height: min(100%, 900px);
+  background: linear-gradient(160deg, #173e76, #101f46 72%);
+}
+#screen-pass .pass-top {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 12px;
+  background:
+    linear-gradient(0deg,#112a57 35%,#143568b0 64%,#18366400 85%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 540 170'%3E%3Ccircle fill='%23ffdc7f' cx='381' cy='38' r='24'/%3E%3Cpath fill='%2377bee4' d='M0 68L100 40 170 63 252 34 315 59 407 16 465 50 510 28 540 40V170H0Z'/%3E%3Cpath fill='%23e3faff' d='M351 42L407 16 450 41 411 30 416 37 390 30Z M221 45L252 34 283 47 253 40 258 45 241 41Z'/%3E%3Cpath fill='%232c6bab' d='M0 55L140 84 225 59 318 74 494 44 540 62V170H0Z'/%3E%3Cpath fill='%2315376a' d='M0 88L220 100 387 80 436 67 448 67 448 55 441 57 454 43 467 57 461 55 461 66 492 60 510 25 521 48 516 47 526 57 539 37 540 170H0Z'/%3E%3C/svg%3E") right top / auto 155px no-repeat,
+    linear-gradient(115deg,#144684,#2c82bd 53%,#9859ba);
+  animation: none;
+}
+#screen-pass .pass-line {
+  align-items: center;
+  font-weight: 850;
+  margin: 0;
+  text-shadow: 0 2px 3px #102a58;
+}
+#pass-season {
+  display: grid;
+  gap: 2px;
+  font-size: clamp(17px, 4.8vw, 24px);
+  line-height: 1.1;
+  text-shadow: 0 2px 0 #122a5b, 0 2px 9px #0e234c;
+}
+#pass-season small, #screen-pass .feat-track {
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: #a7edff;
+}
+#pass-days {
+  white-space: nowrap;
+  font-size: 11px;
+  padding: 5px 8px;
+  background: #0c234bd9;
+  border-radius: 20px;
+}
+#screen-pass .pass-featured { order: 1; margin: 0; grid-template-columns: repeat(2,minmax(0,1fr)); }
+#screen-pass .xp-bar { order: 3; margin: 0; background-color: #091a3e; }
+#screen-pass .pass-line + .pass-line { order: 2; font-size: 12px; }
+#screen-pass .pass-actions { order: 4; flex-wrap: nowrap; margin: 2px 0; }
+#screen-pass .pass-actions .btn {
+  flex: 1 1 0;
+  padding: 9px 3px;
+  font-size: clamp(10px, 2.85vw, 13px);
+  letter-spacing: 0;
+  text-transform: none;
+}
+#screen-pass .pass-actions .btn:disabled { opacity: .76; }
+#screen-pass #pass-note { order: 5; margin: 1px 0 0; text-align:center; font-size: 11px; }
+#screen-pass .feat {
+  padding: 7px;
+  gap: 6px;
+  background: linear-gradient(115deg,#126ca6,#102d5c 80%);
+  box-shadow: inset 0 0 0 1.5px #71ddff, 0 3px #092044;
+}
+#screen-pass .feat.premium {
+  background: linear-gradient(115deg,#9b5080,#412859 80%);
+  box-shadow: inset 0 0 0 1.5px #ffdb68, 0 3px #261d43;
+}
+#screen-pass .feat.premium .feat-track, #screen-pass .pass-head span:last-child { color:#ffe07b; }
+#screen-pass .feat-body { gap: 2px; }
+#screen-pass .feat-name { font-size: clamp(11px, 2.9vw, 14px); }
+#screen-pass .pass-head, #screen-pass .pass-row {
+  grid-template-columns: minmax(0,1fr) var(--axis) minmax(0,1fr);
+  gap: 0;
+  align-items: center;
+}
+#screen-pass .pass-head { padding: 10px 0 7px; color:#98e9ff; opacity:1; }
+#screen-pass .pass-head span:first-child, #screen-pass .tier-num { grid-area: 1 / 2; }
+#screen-pass .pass-head span:first-child { font-size: 10px; text-transform: none; letter-spacing: 0; color:#ccdcfa; }
+#pass-list {
+  border-radius: 16px;
+  padding: 0;
+  background:
+    repeating-linear-gradient(45deg,#ffffff04 0 11px,transparent 11px 22px),
+    linear-gradient(105deg,#105686,#13325c 46%,#212c56 54%,#563768);
+  scrollbar-width: thin;
+  scrollbar-color: #96d4fe70 transparent;
+  overscroll-behavior: contain;
+}
+#screen-pass .pass-row {
+  position: relative;
+  margin: 0;
+  padding: 9px clamp(8px,4vw,25px) 12px;
+  border-bottom: 1px solid #ffffff13;
+  justify-items: center;
+}
+#screen-pass .pass-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto -1px 50%;
+  transform: translateX(-50%);
+  width: 7px;
+  background: #4575a4;
+  border-inline: 2px solid #092251;
+}
+#screen-pass .pass-row.reached::before { background: #72ebc5; }
+#screen-pass .tier-num {
+  transform: rotate(45deg);
+  width: 30px;
+  height: 30px;
+  border: 2px solid #7baede;
+  background: linear-gradient(135deg,#376999,#19335b);
+  border-radius: 7px;
+  box-shadow: 2px 2px #092149;
+}
+#screen-pass .tier-num b { transform: rotate(-45deg); font-weight: 900; }
+#screen-pass .reached .tier-num { color: #0f3753; background: #74efc4; border-color:#c3ffe5; }
+#screen-pass .current .tier-num { color: #643300; background: linear-gradient(135deg,#fff497,#ffa522); border-color:#fff1b2; }
+#screen-pass .cell {
+  width: 100%;
+  max-width: 175px;
+  padding: 5px;
+  min-height: 74px;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  border: 2px solid #60cef7;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 0%,#4bbaf9,transparent 72%),linear-gradient(#216ab1,#154478);
+  box-shadow: 0 4px #081e47,inset 0 2px #ffffff38;
+  text-shadow: 0 2px 1px #0c1a47;
+  font-size: 13px;
+  font-weight: 850;
+}
+#screen-pass .cell.premium {
+  background: radial-gradient(ellipse at 50% 0%,#bc80f1,transparent 72%),linear-gradient(#884998,#44285a);
+  border-color:#ffcf56;
+}
+#screen-pass .cell.locked { opacity: 1; }
+#screen-pass .cell.locked::before { display:none; }
+#screen-pass .cell.claimed { opacity: .72; }
+#screen-pass .cell.can { background: linear-gradient(#1dbb91,#057153); border-color:#94ffd9; }
+#screen-pass .cell.big { min-height: 98px; }
+#screen-pass .cell-state { flex-basis:auto; }
+#screen-pass .cell:not(.can) .cell-state {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  background: #0b1c48b8;
+  border-radius: 50%;
+  width: 21px;
+  line-height: 21px;
+}
+#screen-pass .cell.claimed .cell-state { background:#107e60; }
+#screen-pass .cell.can .cell-state { font-size: 12px; color:#c6ffdd; }
+#screen-pass .cell-ico, #screen-pass .feat-ico {
+  display: block;
+  width: 46px;
+  height: 40px;
+  flex: none;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  filter: drop-shadow(0 3px 1px #0d1d525c);
+  font-size: 29px;
+  line-height: 40px;
+}
+#screen-pass .feat-ico { width: clamp(30px, 9.5vw, 52px); height: 48px; }
+@media (max-width: 380px) {
+  #screen-pass .panel { padding: 10px 7px; }
+  #screen-pass .sub-head { grid-template-columns: auto 1fr auto; gap: 4px; }
+  #screen-pass .panel-title { font-size: 15px; white-space: normal; }
+  #screen-pass .wallet.mini .chip { font-size: 11px; padding: 3px 5px; }
+  #screen-pass .feat { padding: 5px; gap:3px; }
+  #screen-pass .feat-track, #screen-pass .feat-state { font-size: 9px; }
+}
+@media (max-height: 590px) {
+  #screen-pass .pass-top { gap: 4px; padding: 7px; }
+  #screen-pass .feat-ico { height: 32px; width: 28px; }
+  #screen-pass .feat-track { display: none; }
+}
+@media (max-height: 460px) and (min-width: 535px) {
+  #screen-pass .pass-top { display: grid; grid-template-columns: 1fr 1.15fr; }
+  #screen-pass .pass-actions { grid-area: 1 / 2 / span 3; align-self: center; }
+  #screen-pass .pass-actions .btn { font-size: 11px; }
+  #screen-pass .pass-featured { grid-column: 1 / -1; order: 4; }
+  #screen-pass .feat { padding: 3px; }
+  #screen-pass .feat-name { font-size: 11px; }
+  #pass-season, #screen-pass .pass-line { font-size: 11px; }
+}
+@media (max-height: 350px), (max-height: 460px) and (max-width: 534px) {
+  #screen-pass .panel.wide { overflow-y: auto; }
+  #pass-list { min-height: 100px; }
+}
+/* Original pass illustrations, matching the two unlockable winter outfits. */
+.prize-coins { background-image: url("data:image/svg+xml,%3Csvg xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox%3D'0 0 64 64'%3E%3Cg stroke%3D'%23854211' stroke-width%3D'2.2' fill%3D'%23efa11d'%3E%0A%3Crect x%3D'6' y%3D'34' width%3D'33' height%3D'14' rx%3D'6'%2F%3E%3Crect x%3D'6' y%3D'26' width%3D'33' height%3D'14' rx%3D'6'%2F%3E%3Crect x%3D'6' y%3D'18' width%3D'33' height%3D'14' rx%3D'6'%2F%3E%3Cellipse cx%3D'22.5' cy%3D'19' rx%3D'16.5' ry%3D'7' fill%3D'%23ffeb80'%2F%3E%3Ccircle cx%3D'40' cy%3D'36' r%3D'19' fill%3D'%23ffdb39'%2F%3E%3Ccircle cx%3D'40' cy%3D'36' r%3D'14' fill%3D'%23f59c0e' stroke%3D'%23fff49e'%2F%3E%3C%2Fg%3E%0A%3Cpath fill%3D'%23fff68e' d%3D'M40 24l3 8 9 1-7 6 2 8-7-5-7 5 2-8-7-6 9-1z'%2F%3E%3Cpath fill%3D'white' d%3D'M50 1l2 7 7 2-7 2-2 7-2-7-7-2 7-2Z'%2F%3E%3C%2Fsvg%3E"); }
+.prize-crowns { background-image: url("data:image/svg+xml,%3Csvg xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox%3D'0 0 64 64'%3E%3Cpath stroke%3D'%236e380e' stroke-width%3D'3' stroke-linejoin%3D'round' fill%3D'%23ffc732' d%3D'M4 17L20 27 32 9 44 27 60 17 53 51H11Z'%2F%3E%3Cpath fill%3D'%23fff6ab' d%3D'M6 20l14 10 12-18v27H10z'%2F%3E%3Cpath fill%3D'%23e78812' d%3D'M58 20l-5 19H38Z'%2F%3E%3Cpath stroke%3D'%2384421e' stroke-width%3D'2' fill%3D'%2351e3ff' d%3D'M32 22l7 9-7 9-7-9Z'%2F%3E%3Crect x%3D'9' y%3D'41' width%3D'46' height%3D'11' rx%3D'5' fill%3D'%23ffda47' stroke%3D'%23874213' stroke-width%3D'2'%2F%3E%3Cpath fill%3D'none' stroke%3D'%23fffdae' stroke-width%3D'3' d%3D'M13 45H40'%2F%3E%3Cg fill%3D'%23fff5a1' stroke%3D'%239c5610' stroke-width%3D'2'%3E%3Ccircle cx%3D'5' cy%3D'16' r%3D'4'%2F%3E%3Ccircle cx%3D'32' cy%3D'9' r%3D'5'%2F%3E%3Ccircle cx%3D'59' cy%3D'16' r%3D'4'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }
+.prize-boy { background-image: url("data:image/svg+xml,%3Csvg xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox%3D'0 0 64 64'%3E%3Cpath fill%3D'%23226ddd' stroke%3D'%23112950' stroke-width%3D'3' d%3D'M5 61Q7 46 32 46T59 61Z'%2F%3E%3Crect x%3D'6' y%3D'18' width%3D'52' height%3D'28' rx%3D'9' fill%3D'%23121e3a'%2F%3E%3Cellipse cx%3D'32' cy%3D'34' rx%3D'20' ry%3D'22' fill%3D'%23f8b072' stroke%3D'%23122644' stroke-width%3D'3'%2F%3E%3Cpath fill%3D'%23fff' stroke%3D'%23122644' stroke-width%3D'3' d%3D'M9 29Q9 3 32 3T55 29Z'%2F%3E%3Cpath fill%3D'%23ef3450' d%3D'M28 5h8l2 18H26Z'%2F%3E%3Cpath fill%3D'%23ff9f1c' stroke%3D'%23122644' stroke-width%3D'5' d%3D'M10 24Q32 17 54 24 56 48 36 38Q32 35 28 38 8 48 10 24Z'%2F%3E%3Cpath fill%3D'%23fff2af' d%3D'M15 26l12-2-11 12zM33 24h7l-6 8h-7z'%2F%3E%3Cpath fill%3D'%23172549' d%3D'M24 44Q32 46 40 43 33 56 24 44Z'%2F%3E%3C%2Fsvg%3E"); }
+.prize-bear { background-image: url("data:image/svg+xml,%3Csvg xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox%3D'0 0 64 64'%3E%3Cpath fill%3D'%23f24151' stroke%3D'%2317234c' stroke-width%3D'3' d%3D'M12 52Q10 59 16 61H48Q54 59 52 52Z'%2F%3E%3Cg fill%3D'%23fff' stroke%3D'%2317234c' stroke-width%3D'3'%3E%3Ccircle cx%3D'12' cy%3D'30' r%3D'10'%2F%3E%3Ccircle cx%3D'52' cy%3D'30' r%3D'10'%2F%3E%3Crect x%3D'9' y%3D'12' width%3D'46' height%3D'43' rx%3D'20'%2F%3E%3Cpath fill%3D'%23e43a56' d%3D'M12 22Q18 -5 54 9L46 13 53 24Z'%2F%3E%3Crect x%3D'9' y%3D'17' width%3D'46' height%3D'10' rx%3D'5'%2F%3E%3Ccircle cx%3D'54' cy%3D'11' r%3D'7'%2F%3E%3C%2Fg%3E%3Cellipse cx%3D'32' cy%3D'44' rx%3D'14' ry%3D'9' fill%3D'%23c9e6f4'%2F%3E%3Cg fill%3D'%23142042'%3E%3Ccircle cx%3D'22' cy%3D'35' r%3D'3'%2F%3E%3Ccircle cx%3D'42' cy%3D'35' r%3D'3'%2F%3E%3Cpath d%3D'M25 40Q32 36 39 40 32 53 25 40Z'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"); }

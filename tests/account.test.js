@@ -34,9 +34,9 @@ function newServer() {
   return { read: () => text, write: (t) => void (text = t), db: () => JSON.parse(text || '{}') };
 }
 
-test('config: sign-in is Google only (free); Apple is ready in the code but switched off', () => {
+test('config: Google and email are available on web', () => {
   assert.ok(FIREBASE_CONFIG === null || typeof FIREBASE_CONFIG.projectId === 'string');
-  assert.deepEqual(LOGIN_PROVIDERS, ['google']);
+  assert.deepEqual(LOGIN_PROVIDERS, ['google','email']);
 });
 
 test('profiles: the guest and every account have separate save slots', () => {

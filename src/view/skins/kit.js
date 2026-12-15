@@ -1,3 +1,4 @@
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -34,7 +35,7 @@ export class SkinKit {
     const key = color + '|' + JSON.stringify(opts);
     let m = this.mats.get(key);
     if (!m) {
-      m = new THREE.MeshLambertMaterial({ color, flatShading: true, ...opts });
+      m = new THREE.MeshLambertMaterial({ color, flatShading: false, ...opts });
       this.mats.set(key, m);
       SkinKit.live.materials++;
     }
@@ -43,6 +44,9 @@ export class SkinKit {
 
   box(w, h, d) {
     return this.geo(`b${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d));
+  }
+  padded(w, h, d, radius) {
+    return this.geo(`padded${w},${h},${d},${radius}`, () => new RoundedBoxGeometry(w, h, d, 1, radius));
   }
   sph(r, ws = 10, hs = 8, phiLen = Math.PI * 2, thetaLen = Math.PI) {
     return this.geo(`s${r},${ws},${hs},${phiLen},${thetaLen}`, () => new THREE.SphereGeometry(r, ws, hs, 0, phiLen, 0, thetaLen));

@@ -16,3 +16,5 @@ import './skins.test.js';
 import './account.test.js';
 import './lane.test.js'; // [v3:feel]
 import './scoreboard.test.js';
+import './opening.test.js';
+import './login.test.js';

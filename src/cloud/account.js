@@ -5,10 +5,10 @@ import { profileOf, GUEST } from '../logic/save.js';
  * file is covered by unit tests with fakes and knows nothing about Firebase).
  *
  *   interface AuthProvider {
- *     providers: string[]                         // sign-in buttons to show: 'google', 'apple'
+ *     providers: string[]                         // sign-in buttons to show: 'google', 'email'
  *     init(): Promise<void>
  *     onChange(cb: (user | null) => void): void   // user = {uid, name, provider}
- *     signIn(provider): Promise<{ok: boolean, reason?: 'cancelled' | 'offline' | 'popup' | 'unavailable' | 'error'}>
+ *     signIn(provider, credentials?): Promise<{ok: boolean, reason?: string}>
  *     signOut(): Promise<void>
  *   }
  *   interface CloudStore {
@@ -58,12 +58,14 @@ export class Account {
   }
 
   async start() {
-    if (!this.auth) return;
+    // A stored profile id is only a hint. Without a verified session, use the guest slot.
+    if (!this.auth) return this._onUser(null);
     try {
       await this.auth.init();
-      this.auth.onChange((user) => this._onUser(user));
+      await this.auth.onChange((user) => this._onUser(user));
     } catch {
       this.auth = null; // sign-in could not start (blocked script, bad config): guest only
+      await this._onUser(null);
       this.onChange({ type: 'unavailable' });
     }
   }
@@ -74,12 +76,12 @@ export class Account {
   }
 
   /** @returns {{ok: boolean, reason?: string}} */
-  async signIn(provider) {
+  async signIn(provider, credentials) {
     if (!this.auth || this.busy) return { ok: false, reason: this.busy ? 'busy' : 'unavailable' };
     if (!this.providers.includes(provider)) return { ok: false, reason: 'unavailable' };
     this.busy = true;
     try {
-      const res = await this.auth.signIn(provider);
+      const res = await this.auth.signIn(provider, credentials);
       return res?.ok ? { ok: true } : { ok: false, reason: res?.reason || 'error' };
     } catch {
       return { ok: false, reason: 'error' };
@@ -89,12 +91,17 @@ export class Account {
   }
 
   async signOut() {
-    if (!this.auth || !this.user) return;
-    await this.flush(); // the last changes go to the account first
+    if (!this.auth || !this.user) return { ok: true };
+    if (this.busy) return { ok: false, reason: 'busy' };
+    this.busy = true;
     try {
+      await this.flush(); // the last changes go to the account first
       await this.auth.signOut();
+      return { ok: true };
     } catch {
-      /* the auth listener decides what happened */
+      return { ok: false, reason: 'logout' };
+    } finally {
+      this.busy = false;
     }
   }
 
@@ -117,6 +124,7 @@ export class Account {
   refresh() {
     if (!this.user || !this.canSwitch()) return Promise.resolve();
     return this._run(async () => {
+      if (!this.user || !this.canSwitch()) return;
       const uid = this.user.uid;
       const doc = await this._load(uid);
       if (doc && this.user?.uid === uid && rev(doc) > this.store.state.sync.rev && this.canSwitch()) {
@@ -143,7 +151,14 @@ export class Account {
       this.pendingUser = user; // not in the middle of a run
       return this.chain;
     }
-    return this._run(() => this._apply(user));
+    return this._run(() => {
+      // Another operation may have kept this switch queued until after a run started.
+      if (!this.canSwitch()) {
+        this.pendingUser = user;
+        return;
+      }
+      return this._apply(user);
+    });
   }
 
   async _load(uid) {
