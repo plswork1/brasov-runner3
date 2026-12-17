@@ -47,8 +47,8 @@ test('formatCost: Romanian wording', () => {
   assert.equal(formatCost(null), 'gratuit');
 });
 
-test('catalog: 6 boy skins, 3 bear skins, unique ids, a free default per kind, sane prices', () => {
-  assert.equal(COSMETICS.boy.length, 6);
+test('catalog: 16 character skins, 3 bear skins, unique ids, a free default per kind, sane prices', () => {
+  assert.equal(COSMETICS.boy.length, 16);
   assert.equal(COSMETICS.bear.length, 3);
   for (const kind of KINDS) {
     const ids = COSMETICS[kind].map((i) => i.id);
@@ -59,7 +59,7 @@ test('catalog: 6 boy skins, 3 bear skins, unique ids, a free default per kind, s
       if (it.price) {
         const keys = Object.keys(it.price);
         assert.ok(keys.length === 1 && CURRENCIES.includes(keys[0]) && Number.isInteger(it.price[keys[0]]) && it.price[keys[0]] > 0, `${kind}/${it.id} price`);
-      } else assert.equal(it.id, DEFAULTS[kind], `only the default of ${kind} is free`);
+      } else assert.ok(owns(defaultCosmetics(), kind, it.id), 'free items are available from the start');
     }
   }
 });

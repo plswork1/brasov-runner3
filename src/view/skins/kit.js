@@ -75,7 +75,7 @@ export class SkinKit {
    * this kit owns like every other resource). Anything with children is left alone.
    * @returns the new list (merged meshes + everything that was not merged)
    */
-  compact(objs) {
+  compact(objs, palette = false) {
     const out = [];
     const groups = new Map(); // parent -> Map(material -> [mesh])
     for (const o of objs) {
@@ -85,8 +85,10 @@ export class SkinKit {
       }
       if (!groups.has(o.parent)) groups.set(o.parent, new Map());
       const byMat = groups.get(o.parent);
-      if (!byMat.has(o.material)) byMat.set(o.material, []);
-      byMat.get(o.material).push(o);
+      // The locals use flat tints. Bake those into vertices to draw each moving part once.
+      const key = palette ? this.mat(0xffffff, { vertexColors: true }) : o.material;
+      if (!byMat.has(key)) byMat.set(key, []);
+      byMat.get(key).push(o);
     }
     for (const [parent, byMat] of groups) {
       for (const [material, meshes] of byMat) {
@@ -99,6 +101,12 @@ export class SkinKit {
           const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
           g.applyMatrix4(m.matrix);
           for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(name)) g.deleteAttribute(name);
+          if (palette) {
+            const count = g.getAttribute('position').count;
+            const colors = new Float32Array(count * 3);
+            for (let i=0; i<count; i++) m.material.color.toArray(colors, i*3);
+            g.setAttribute('color', new THREE.BufferAttribute(colors,3));
+          }
           return g;
         });
         const merged = mergeGeometries(parts, false);

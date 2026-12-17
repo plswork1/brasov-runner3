@@ -1,3 +1,5 @@
+import { CREW } from '../logic/crew.js';
+
 // Small, self-contained wardrobe illustrations. No images, fonts or extra WebGL contexts.
 const ink = '#20192c', white = '#fff', gold = '#ffcb21', red = '#ef353b';
 const path = (d, fill, w = 0) => `<path d="${d}" fill="${fill}" stroke-width="${w}"/>`;
@@ -58,6 +60,28 @@ const outfits = {
     pair(s => oval(50 + s * 14, 26, 3, 4, ink))],
 };
 
+// The card follows the 3D palette, including each character's signature silhouette.
+for (const { id, route, colors } of CREW) {
+  const hex = n => '#'+n.toString(16).padStart(6,'0');
+  const coat = hex(colors.jacket), trim = hex(colors.trim), hair = hex(colors.hair);
+  const head = () => {
+    if (route === 0) return path('M14 46 Q11 7 50 7 Q89 7 86 46Z',hex(colors.ink),3) +
+      path('M16 32 Q50 23 84 32 L82 38 Q50 29 18 38Z',trim) +
+      path('M17 43 Q50 35 83 43 L80 64 H59 L50 58 L41 64 H20Z', colors.jacket===0xff4828?'#18cdfa':'#f55f35',4) +
+      path('M25 46 H33 L27 60 H21Z M33 58 L41 45 H45 L37 58Z',white);
+    if (route === 2) return beanie(trim,coat) + pair(s =>
+      oval(50+s*32,57,9,13,ink,2) + oval(50+s*33,57,6,9,coat,2));
+    const fringe = path('M17 55 Q8 21 49 17 Q91 16 83 55 L76 45 L64 47 L66 41 L44 47 L49 41 L28 46 L25 57Z',hair,2);
+    if (route === 1) return pair(s => oval(50+28*s,23,17,17,hair,3) +
+      oval(50+23*s,30,11,4,trim,2)) + fringe;
+    if (route === 3) return oval(68,23,20,19,hair,3) + oval(63,25,11,9,trim,2) +
+      fringe + path('M23 33 L35 38 L34 41 L22 36Z M26 29 L38 34 L37 37 L25 32Z',trim);
+    return fringe + path('M16 50 H84 L80 65 Q60 73 54 56 H46 Q40 73 20 65Z','#165579',3) +
+      path('M28 52 H34 L27 63 H22Z M62 52 H68 L61 63 H56Z',white);
+  };
+  outfits[id] = [coat,trim,head,'',hex(colors.skin)];
+}
+
 function shoulders(coat, scarf) {
   return path('M10 105 Q13 79 50 78 Q86 78 90 105Z', coat, 3) +
     path('M13 100 L29 91 L32 102 H13Z M87 100 L71 91 L68 102 H87Z', '#21123640') +
@@ -65,11 +89,11 @@ function shoulders(coat, scarf) {
     path('M28 83 Q55 89 73 78 Q73 87 55 89 Q30 91 28 83', '#36182344');
 }
 
-function boy([coat, scarf, headwear, trim = '']) {
+function boy([coat, scarf, headwear, trim = '', skin = '#ffbe86']) {
   return shoulders(coat, scarf) + trim +
     pair(s => oval(50 + 31*s, 60, 7, 8, '#ea895c', 2.5)) +
     path('M19 51 Q17 21 50 21 Q83 21 81 54 Q84 83 50 84 Q16 82 19 51Z', '#eb925e', 3) +
-    oval(52, 56, 27, 24, '#ffbe86') +
+    oval(52, 56, 27, 24, skin) +
     path('M19 58 Q11 35 32 27 H70 Q89 32 80 59 L73 44 L64 47 L66 41 L44 47 L49 41 L29 46 L25 57Z', '#512922', 2) +
     pair(s => oval(50 + 20*s, 67, 5, 2.6, '#fc8566')) +
     eyes(59) + oval(51, 65, 3, 1.8, '#dc7346') +
