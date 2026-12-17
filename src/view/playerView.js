@@ -1,3 +1,4 @@
+import { dressRunner } from './skins/crew.js';
 import { soft, oval, boyPortrait } from './skins/portrait.js';
 import * as THREE from 'three';
 import { C, geo, mat, mesh } from './materials.js';
@@ -379,18 +380,20 @@ export class PlayerView {
    * their geometries and materials, then builds the extras of the new one.
    * Works at any time, also in the middle of a run.
    */
-  setSkin(id) {
-    const spec = BOY_SKINS[id] ?? BOY_SKINS.clasic;
-    if (spec.id === this.skinId) return;
+  setSkin(id, wearer = null) {
+    const base = BOY_SKINS[id] ?? BOY_SKINS.clasic;
+    if (base.id === this.skinId && wearer === this.wearer) return;
+    this.wearer = wearer;
+    const spec = wearer ? dressRunner(base, wearer) : base;
     for (const list of Object.values(this.extras)) for (const o of list) o.removeFromParent();
     this.kit?.dispose();
     this.kit = new SkinKit();
     for (const [k, m] of Object.entries(this.skinMats)) m.color.setHex(spec.colors[k] ?? BASE_COLORS[k]);
-    const anchors = { torso: this.torso, head: this.head, armL: this.armL, armR: this.armR, scarfTail: this.scarfTail };
+    const anchors = { legs: this.legs, seatLegs: this.seatLegs, torso: this.torso, head: this.head, armL: this.armL, armR: this.armR, scarfTail: this.scarfTail };
     const built = spec.build ? spec.build(this.kit, anchors) : {};
     // (each list is merged per material: a skin adds a handful of draw calls, not dozens)
-    const pack = (list) => this.kit.compact(list ?? []);
-    this.extras = { always: pack(built.always), winter: pack(built.winter), summer: pack(built.summer), noJet: pack(built.noJet) };
+    const pack = (list) => this.kit.compact(list ?? [], spec.roller !== undefined);
+    this.extras = { always: pack(built.always), winter: pack(built.winter), summer: pack(built.summer), noJet: pack(built.noJet), wheels: pack(built.wheels) };
     for (const list of Object.values(this.extras)) for (const o of list) o.traverse((x) => (x.castShadow = this.castShadows));
     this.classicTrim.visible = spec.id === 'clasic';
     this.skin = spec;
@@ -402,6 +405,16 @@ export class PlayerView {
   _applyOutfit() {
     const spec = this.skin;
     if (!spec) return;
+    this.rollers = !!spec.roller && this.ride === 'skate';
+    this.skate.visible = this.ride === 'skate' && !this.rollers;
+    for (const o of this.extras.wheels) o.visible = this.rollers;
+    for (const arm of [this.armL, this.armR]) arm.children[0].visible = !spec.shortSleeves;
+    this.torso.rotation.y = this.rollers || this.ride === 'bike' || this.ride === 'boat' ? 0 : -.75;
+    this.legs.forEach((l,i) => {
+      const s = i ? 1 : -1;
+      l.position.set(this.rollers ? s*.19 : 0,.2,this.rollers ? 0 : s*.5);
+      l.rotation.set(this.rollers ? 0 : -.44*s,0,0);
+    });
     const shown = new Set(this.winter ? spec.winter : spec.summer);
     for (const [name, part] of Object.entries(this.baseParts)) part.visible = shown.has(name);
     for (const o of this.extras.winter) o.visible = this.winter;
@@ -455,7 +468,7 @@ export class PlayerView {
     const seated = ride === 'boat' || ride === 'bike';
     for (const l of this.legs) l.visible = !seated;
     for (const l of this.seatLegs) l.visible = seated;
-    this.torso.rotation.y = seated ? 0 : -0.75; // sideways stance on boards, facing forward when seated
+    this.torso.rotation.y = seated || this.rollers ? 0 : -0.75; // sideways stance on boards, facing forward when seated
     const seat = this._seat();
     this.body.position.set(0, seat.y, seat.z);
     this.winter = !!winter;
@@ -493,7 +506,7 @@ export class PlayerView {
    * (Standing rides turn the torso sideways, so the head is turned back toward the direction of travel.)
    */
   _headBase() {
-    return this.ride === 'boat' || this.ride === 'bike' ? 0 : 0.55;
+    return this.rollers || this.ride === 'boat' || this.ride === 'bike' ? 0 : 0.55;
   }
 
   /** React to the events of the last frame: each one kicks a spring, the springs do the animation. */
@@ -639,7 +652,7 @@ export class PlayerView {
     // torso: bends into the slide (and the bike), tucks at speed, rocks back when startled
     const tuck = seated ? 0 : 0.2 * sk * (1 - crouch);
     let torsoX = 0.85 * crouch - (bike ? 0.35 * (1 - crouch) : 0) + tuck - 0.3 * this.flinch.x;
-    this.torso.rotation.y = seated ? 0 : -0.75;
+    this.torso.rotation.y = seated || this.rollers ? 0 : -0.75;
     this.torso.rotation.z = THREE.MathUtils.clamp(-this.roll.x * 0.5, -0.3, 0.3); // spine counter-leans a little
     // --- arms: balance against the lean; a quick throw up for a flinch and a small pump for a coin
     const swing = p.grounded ? Math.sin(T * 6) * 0.3 : 0;
@@ -770,6 +783,18 @@ export class PlayerView {
       const kick = skate && p.grounded ? Math.sin(T * 5) * 0.06 : 0;
       this.legs[0].rotation.x = 0.44 + 0.2 * this.airK + kick;
       this.legs[1].rotation.x = -0.44 - 0.2 * this.airK + kick;
+      if (this.rollers) {
+        const stride = menu || !p.grounded ? 0 : Math.sin(T*6.8)*(1-crouch);
+        for (let i=0;i<2;i++) {
+          const s = i ? 1 : -1, leg = this.legs[i];
+          const push = Math.max(0, stride*s);
+          leg.position.set(s*(.19+.23*push),.2+.07*push+.23*this.airK,.31*s*stride+.32*this.airK*s);
+          leg.rotation.set(-.34*s*stride-.39*s*this.airK,-s*.2*push,.26*s*push);
+        }
+        aLx += .74*stride;
+        aRx -= .74*stride;
+        this.torso.rotation.y = -.24*stride;
+      }
     }
 
     // tumble / limp: arms flail, then hang

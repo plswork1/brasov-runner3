@@ -121,3 +121,13 @@ test('Guest-only mode opens a separate profile when an old signed-in save is pre
   assert.equal(store.profile,'guest');
   assert.equal(store.session.name,'');
 });
+
+import { loginProviders } from '../src/cloud/config.js';
+test('login methods follow launch context and never offer passwords on insecure LAN pages', () => {
+  assert.deepEqual(loginProviders({protocol:'file:',secure:true}),['email']);
+  assert.deepEqual(loginProviders({protocol:'https:',secure:true}),['google','email']);
+  assert.deepEqual(loginProviders({protocol:'http:',secure:true}),['google','email']);
+  assert.deepEqual(loginProviders({protocol:'http:',secure:false}),[]);
+  assert.deepEqual(loginProviders({protocol:'https:',secure:true,native:true}),['email']);
+  assert.deepEqual(loginProviders({protocol:'file:',noauth:true}),[]);
+});

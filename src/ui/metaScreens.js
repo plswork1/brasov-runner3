@@ -1,3 +1,4 @@
+import { activeOutfit, routeSkin, RUNNERS, wearerOf, isCostume } from '../logic/crew.js';
 import { portrait } from './portraits.js';
 import { CFG } from '../config.js';
 import { COSMETICS, KINDS, KIND_NAMES, findItem, owns } from '../logic/cosmetics.js';
@@ -19,6 +20,7 @@ import { h, onTap, pct } from './dom.js';
  * @param o.sfx    Sfx
  */
 
+const auto = {id: 'auto', name: 'Pe traseu', desc: 'Schimbă automat personajul pe fiecare hartă.'};
 const RIDES = [
   ['snowboard', 'Snowboard', 0],
   ['skate', 'Skateboard', 1],
@@ -436,7 +438,8 @@ export class MetaScreens {
 
   showKind(kind) {
     this.kind = kind;
-    this.selected = this.meta.cosmetics.equipped[kind];
+    this.wearer = wearerOf(this.meta.cosmetics);
+    this.selected = kind === 'boy' ? activeOutfit(this.meta.cosmetics) : this.meta.cosmetics.equipped[kind];
     this.previewRide = null;
     this.renderWardrobe();
     this.applyPreview();
@@ -459,23 +462,43 @@ export class MetaScreens {
         }),
       );
     }
+    const costume = kind === 'boy' && isCostume(this.selected);
+    if (costume) {
+      const picker = h('select', { class: 'level-chip on', attrs: { 'aria-label': 'Personaj pentru costum' } });
+      for (const person of [auto, ...RUNNERS]) {
+        const name = person === auto ? 'Pe traseu' : person.name.split(' ')[0];
+        picker.appendChild(h('option', { text: name, attrs: { value: person.id } }));
+      }
+      picker.value = this.wearer;
+      picker.classList.add('costume-picker');
+      picker.addEventListener('change', () => {
+        this.wearer = picker.value;
+        this.renderWardrobe();
+        this.applyPreview();
+      });
+      chips.prepend(picker);
+    }
     chips.hidden = options.length === 0;
     const list = this.el.wardList;
     list.replaceChildren();
-    for (const it of COSMETICS[kind]) {
-      const own = owns(cos, kind, it.id);
-      const equipped = cos.equipped[kind] === it.id;
+    const current = kind === 'boy' ? activeOutfit(cos) : cos.equipped[kind];
+    for (const it of kind === 'boy' ? [auto, ...COSMETICS[kind]] : COSMETICS[kind]) {
+      const own = it === auto || owns(cos, kind, it.id);
+      const equipped = current === it.id && (!costume || this.wearer === wearerOf(cos));
       const tag = equipped ? 'Echipat' : own ? 'Al tău' : formatCost(it.price).replace('Coroane', '👑').replace('Coroană', '👑');
       list.appendChild(
         onTap(
           h('button', { class: `card${this.selected === it.id ? ' on' : ''}${own ? ' own' : ''}${equipped ? ' equipped' : ''}`, attrs: { type: 'button', 'data-item': it.id } }, [
             kind === 'boy' || kind === 'bear'
-              ? h('span', { class: 'bust', attrs: { 'aria-hidden': 'true' } }, [portrait(it.id)])
+              ? h('span', { class: 'bust', attrs: { 'aria-hidden': 'true' } }, [portrait(routeSkin(it.id, this.game()?.startBiome ?? 0))])
               : h('span', { class: 'card-ico', text: it.glyph || KIND_ICON[kind] }),
             h('span', { class: 'card-name', text: it.name }),
             h('span', { class: 'card-tag', text: tag }),
           ]),
           () => {
+            if (kind === 'boy' && !isCostume(it.id)) {
+              this.wearer = RUNNERS.find(p => p.id === it.id || p.id + '2' === it.id)?.id ?? 'auto';
+            }
             this.selected = it.id;
             this.renderWardrobe();
             this.applyPreview();
@@ -484,10 +507,10 @@ export class MetaScreens {
       );
     }
     list.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    const it = findItem(kind, this.selected) ?? COSMETICS[kind][0];
-    const own = owns(cos, kind, it.id);
-    const equipped = cos.equipped[kind] === it.id;
-    this.el.wardName.textContent = it.name;
+    const it = this.selected === 'auto' ? auto : findItem(kind, this.selected) ?? COSMETICS[kind][0];
+    const own = it === auto || owns(cos, kind, it.id);
+    const equipped = current === it.id && (!costume || this.wearer === wearerOf(cos));
+    this.el.wardName.textContent = costume ? it.name + ' / ' + (RUNNERS.find(p => p.id === this.wearer)?.name.split(' ')[0] ?? 'Pe traseu') : it.name;
     this.el.wardDesc.textContent = it.desc;
     const btn = this.el.wardAction;
     if (equipped) {
@@ -507,7 +530,7 @@ export class MetaScreens {
     const kind = this.kind;
     const id = this.selected;
     if (!id) return;
-    if (!owns(this.meta.cosmetics, kind, id)) {
+    if (id !== 'auto' && !owns(this.meta.cosmetics, kind, id)) {
       const res = this.meta.buy(kind, id);
       if (!res.ok) {
         this.sfx?.deny?.();
@@ -517,7 +540,7 @@ export class MetaScreens {
       }
       this.ui.toast(`Ai cumpărat: ${findItem(kind, id).name}`, 'good');
     }
-    if (this.meta.equip(kind, id)) this.sfx?.claim?.();
+    if (this.meta.equip(kind, id, this.wearer)) this.sfx?.claim?.();
     this.refreshWallet();
     this.renderWardrobe();
     this.applyPreview();
@@ -530,13 +553,19 @@ export class MetaScreens {
     const eq = this.meta.cosmetics.equipped;
     const kind = this.kind;
     const sel = this.selected;
-    g.playerView.setSkin(kind === 'boy' ? sel : eq.boy);
+
     g.bearView.setSkin(kind === 'bear' ? sel : eq.bear);
     g.trailId = kind === 'trail' ? sel : eq.trail;
     const table = kind === 'bear' ? BEAR_MODES : RIDES;
     const opt = table.find((o) => o[0] === this.previewRide);
     // the level behind the model matches the ride (water for the boats...); back to the chosen one otherwise
-    g.applyBiome(opt ? opt[2] : g.startBiome);
+    const route = kind === 'boy'
+      ? (isCostume(sel) ? RUNNERS.find(person => person.id === this.wearer)?.route : findItem(kind, sel)?.route)
+      : undefined;
+    g.applyBiome(opt ? opt[2] : route ?? g.startBiome);
+    const look = kind === 'boy' ? sel : activeOutfit(this.meta.cosmetics);
+    const wearer = kind === 'boy' ? this.wearer : wearerOf(this.meta.cosmetics);
+    g.playerView.setSkin(routeSkin(look, g.biome), isCostume(look) ? routeSkin(wearer, g.biome) : null);
     if (kind === 'bear') g.setPreview({ kind: 'bear', mode: opt?.[0] });
     else g.setPreview({ kind: 'boy', ride: opt?.[0] });
     if (kind === 'emoji') {

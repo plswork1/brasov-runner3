@@ -1,3 +1,4 @@
+import { CREW, isCostume, wearerOf, RUNNERS } from './crew.js';
 import { canAfford, spend } from './economy.js';
 
 /**
@@ -10,11 +11,12 @@ import { canAfford, spend } from './economy.js';
  * The 3D side of the skins lives in `src/view/skins/` (same ids).
  */
 export const KINDS = Object.freeze(['boy', 'bear', 'trail', 'emoji']);
-export const KIND_NAMES = Object.freeze({ boy: 'Băiatul', bear: 'Ursul', trail: 'Trail', emoji: 'Emoji' });
+export const KIND_NAMES = Object.freeze({ boy: 'Echipa', bear: 'Ursul', trail: 'Trail', emoji: 'Emoji' });
 
 export const COSMETICS = Object.freeze({
   boy: [
     { id: 'clasic', name: 'Clasic', desc: 'Geaca roșie și fularul galben de la prima cursă.', price: null },
+    ...CREW,
     { id: 'schior', name: 'Schior din Poiana', desc: 'Combinezon de concurs, cască și dorsal cu numărul 7.', price: { coins: 1500 } },
     { id: 'salvamont', name: 'Salvamontist', desc: 'Echipament Salvamont: cruce albă, rucsac și frontală.', price: { crowns: 30 } },
     { id: 'junii', name: 'Junele Brașovului', desc: 'Costum de sărbătoare al Junilor din Șchei, cu căciulă și brâu tricolor.', price: { crowns: 45 } },
@@ -70,13 +72,15 @@ export function sanitizeCosmetics(raw) {
       if (typeof id === 'string' && findItem(k, id) && !out.owned[k].includes(id)) out.owned[k].push(id);
     }
     const eq = r.equipped?.[k];
-    if (typeof eq === 'string' && out.owned[k].includes(eq)) out.equipped[k] = eq;
+    if (typeof eq === 'string' && owns(out, k, eq)) out.equipped[k] = eq;
   }
+  if (r.classic === true && out.equipped.boy === 'clasic') out.classic = true;
+  if (isCostume(out.equipped.boy) && RUNNERS.some(p => p.id === r.wearer)) out.wearer = r.wearer;
   return out;
 }
 
 export function owns(cos, kind, id) {
-  return !!cos.owned[kind]?.includes(id);
+  return !!cos.owned[kind]?.includes(id) || (kind === 'boy' && CREW.some(s => s.id === id));
 }
 
 /** Give an item. @returns true if it is new, false if it was already owned / does not exist */
@@ -87,8 +91,22 @@ export function unlock(cos, kind, id) {
 }
 
 /** @returns true if the item is now equipped (it must be owned) */
-export function equip(cos, kind, id) {
+export function equip(cos, kind, id, wearer = wearerOf(cos)) {
+  if (kind === 'boy' && id === 'auto') {
+    delete cos.wearer;
+    delete cos.classic;
+    cos.equipped.boy = 'clasic';
+    return true;
+  }
   if (!owns(cos, kind, id)) return false;
+  if (kind === 'boy') {
+    if (isCostume(id) && wearer !== 'auto') {
+      if (!RUNNERS.some(person => person.id === wearer)) return false;
+      cos.wearer = wearer;
+    } else delete cos.wearer;
+    if (id === 'clasic') cos.classic = true;
+    else delete cos.classic;
+  }
   cos.equipped[kind] = id;
   return true;
 }

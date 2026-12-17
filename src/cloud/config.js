@@ -30,3 +30,10 @@ export const FIREBASE_CONFIG = {
 // Use password accounts in embedded WebViews too. Google requires an external web browser.
 export const LOGIN_PROVIDERS = ['google', 'email'];
 export const PROVIDER_NAMES = { google: 'Google', apple: 'Apple', email: 'e-mail' };
+
+// A file has no OAuth origin. Password requests still go directly to Firebase over HTTPS.
+export function loginProviders({protocol, secure, native = false, noauth = false}) {
+  if (noauth) return [];
+  if (native || protocol === 'file:') return ['email'];
+  return secure ? LOGIN_PROVIDERS : [];
+}

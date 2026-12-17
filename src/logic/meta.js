@@ -224,9 +224,9 @@ export class Meta {
     return res;
   }
 
-  equip(kind, id) {
+  equip(kind, id, wearer) {
     this._fresh();
-    const ok = Cosmetics.equip(this.cosmetics, kind, id);
+    const ok = Cosmetics.equip(this.cosmetics, kind, id, wearer);
     if (ok) this.store.save();
     return ok;
   }

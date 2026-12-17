@@ -2326,3 +2326,17 @@ button.cell.can .cell-ico {
     display: none;
   }
 }
+
+#wardrobe-rides .costume-picker {
+  flex: none;
+  background: #123660;
+  color: white;
+  border: 2px solid #ffc644;
+  border-radius: 12px;
+  padding: 5px 8px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  touch-action: manipulation;
+  cursor: pointer;
+}

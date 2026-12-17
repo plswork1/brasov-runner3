@@ -9,6 +9,7 @@ import { playerHitsObstacle, playerCollectsCoin, sweptOverlap } from './logic/co
 import { PowerUps, PowerUpSchedule, SkyTrail, CrownSchedule } from './logic/powerups.js';
 import { ReviveSession } from './logic/revive.js';
 import { emptyRunStats, preview as previewMissions, describe as describeMission } from './logic/missions.js';
+import { activeOutfit, routeSkin, runnerFor } from './logic/crew.js';
 import { findItem } from './logic/cosmetics.js';
 import { BIOMES, movingS, nextBiome } from './logic/biomes.js';
 import { World } from './view/world.js';
@@ -144,7 +145,7 @@ export class Game {
   /** Put on what is equipped in the wardrobe (safe at any time, also in the middle of a run). */
   applyCosmetics() {
     const eq = this.meta.cosmetics.equipped;
-    this.playerView.setSkin(eq.boy);
+    this.playerView.setSkin(routeSkin(activeOutfit(this.meta.cosmetics), this.biome), runnerFor(this.meta.cosmetics, this.biome));
     this.bearView.setSkin(eq.bear);
     this.trailId = eq.trail;
     this.emoji = findItem('emoji', eq.emoji)?.glyph ?? '';
@@ -255,6 +256,7 @@ export class Game {
     this.biome = i;
     const B = BIOMES[i];
     this.world.setBiome(B.id);
+    this.playerView.setSkin(routeSkin(activeOutfit(this.meta.cosmetics), i), runnerFor(this.meta.cosmetics, i));
     this.renderer.setClearColor(this.world.env.fog);
     this.renderer.toneMappingExposure = this.world.env.exposure ?? 1.05;
     this.playerView.setRide(B.ride, !!B.winter);

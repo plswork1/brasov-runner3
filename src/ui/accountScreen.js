@@ -216,11 +216,14 @@ export class AccountUI {
     } else if (!a.available) {
       e.title.textContent = 'Mod invitat';
       e.text.textContent = this.localFile
-        ? 'Ai deschis fișierul local. Pentru Google sau e-mail, deschide linkul HTTPS al jocului în Safari sau Chrome.'
-        : 'Conectarea nu a putut porni. Verifică internetul și deschide linkul HTTPS al jocului în Safari sau Chrome.';
+        ? 'Pentru conectare pe PC, deschide Porneste-Brasov-Runner.cmd din folderul jocului.'
+        : 'Conectarea cere o conexiune securizată. Folosește HTTPS sau localhost pe PC.';
     } else {
       e.title.textContent = this.welcome ? 'Bine ai venit!' : 'Conectează-te';
       e.text.textContent = 'Cu un cont poți continua pe alt dispozitiv. Dacă ai un cont nou, copiem în el progresul de invitat.';
+    }
+    if (this.localFile && a.available && !user && !this.emailMode && !this.demo) {
+      e.text.textContent = 'Te poți conecta prin e-mail aici. Pentru Google pe PC, deschide Porneste-Brasov-Runner.cmd din folderul jocului.';
     }
     if (!user && this.emailMode) {
       e.title.textContent = this.emailMode === 'register' ? 'Cont nou' : this.emailMode === 'reset' ? 'Resetare parolă' : 'E-mail';

@@ -17,6 +17,8 @@
  * anchor: a.torso, a.head, a.armL, a.armR, a.scarfTail)
  */
 
+import { CREW_SKINS } from './crew.js';
+
 export const BASE_COLORS = Object.freeze({
   jacket: 0xd93b30,
   hem: 0xffffff,
@@ -41,6 +43,7 @@ const add = (anchor, list, ...objs) => {
 };
 
 export const BOY_SKINS = Object.freeze({
+  ...CREW_SKINS,
   // ---- the original look -----------------------------------------------------------------------
   clasic: {
     id: 'clasic',
@@ -194,10 +197,10 @@ export const BOY_SKINS = Object.freeze({
     colors: { jacket: 0x9a6a3c, pants: 0x9a6a3c, boots: 0x5b3a1c, mitten: 0x5b3a1c, scarf: 0xd62828 },
     winter: ['scarf', 'scarfTail', 'eyes'],
     summer: ['eyes'],
-    build(kit, a) {
+    build(kit, a, variant) {
       const always = [];
       const noJet = [];
-      const fur = kit.mat(0x9a6a3c);
+      const fur = kit.mat(variant?.fur ?? 0x9a6a3c);
       const dark = kit.mat(0x5b3a1c);
       const light = kit.mat(0xe2c79c);
       // hood pushed back so the face stays visible, with round ears and a little bear face on top

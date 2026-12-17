@@ -1,4 +1,4 @@
-// Single HTML. Guest on disk, full authentication on a secure web host.
+// Single HTML. Email and guest on disk, plus Google on an authorized web origin.
 import { build } from 'vite';
 import { readFileSync, writeFileSync } from 'node:fs';
 

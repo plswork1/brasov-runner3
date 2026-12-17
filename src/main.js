@@ -13,7 +13,7 @@ import { MockAdProvider } from './ads/adProvider.js';
 import { setupPwa, isIosBrowser } from './pwa.js';
 import { Account } from './cloud/account.js';
 import { AccountUI } from './ui/accountScreen.js';
-import { FIREBASE_CONFIG, LOGIN_PROVIDERS } from './cloud/config.js';
+import { FIREBASE_CONFIG, loginProviders } from './cloud/config.js';
 
 const canvas = document.getElementById('game-canvas');
 
@@ -171,16 +171,18 @@ async function setupAccount() {
   const query = new URLSearchParams(location.search);
   const demo = query.has('mockauth');
   // ?noauth: no sign-in at all (everybody is a guest). Used by the browser tests of the game itself.
-  const offline = query.has('noauth') || (!native && !window.isSecureContext) || location.protocol === 'file:';
+  const providers = loginProviders({
+    native, protocol: location.protocol, secure: window.isSecureContext, noauth: query.has('noauth'),
+  });
   let parts = null;
   try {
     if (demo) {
       const { createMockCloud } = await import('./cloud/mockCloud.js');
       parts = createMockCloud({ slot: store.sideSlot('mockCloud'), sessionSlot: store.sideSlot('mockSession'), providers: ['google'] });
-    } else if (FIREBASE_CONFIG && !offline) {
+    } else if (FIREBASE_CONFIG && providers.length) {
       // (inside the Android app Google blocks sign-in in a web view; that needs a native plugin)
       const { createFirebaseCloud } = await import('./cloud/firebaseCloud.js');
-      parts = await createFirebaseCloud(FIREBASE_CONFIG, native ? ['email'] : LOGIN_PROVIDERS);
+      parts = await createFirebaseCloud(FIREBASE_CONFIG, providers);
     }
   } catch (err) {
     console.warn('sign-in is not available', err);

@@ -29,7 +29,7 @@ function drawn(root) {
 test('every skin of the catalog has a 3D definition, and the other way round', () => {
   assert.deepEqual(COSMETICS.boy.map((s) => s.id).sort(), [...BOY_SKIN_IDS].sort());
   assert.deepEqual(COSMETICS.bear.map((s) => s.id).sort(), [...BEAR_SKIN_IDS].sort());
-  assert.ok(BOY_SKIN_IDS.length - 1 >= 4 && BOY_SKIN_IDS.length - 1 <= 5, '4-5 new boy skins');
+  assert.equal(BOY_SKIN_IDS.length, 16, 'six classics and ten route outfits');
   assert.ok(BEAR_SKIN_IDS.length - 1 >= 1 && BEAR_SKIN_IDS.length - 1 <= 2, '1-2 new bear skins');
   for (const s of Object.values(BOY_SKINS)) {
     for (const k of Object.keys(s.colors)) assert.ok(k in BASE_COLORS, `${s.id}: unknown color slot ${k}`);
@@ -54,7 +54,7 @@ test('boy: every skin works on all 4 rides, in both outfits, in every pose', () 
       for (const winter of [true, false]) {
         pv.setRide(ride, winter);
         // the ride itself is untouched by the skin: exactly one is shown
-        const shown = [pv.board, pv.skate, pv.bike, pv.hull].filter((r) => r.visible);
+        const shown = [pv.board, pv.skate, pv.bike, pv.hull, ...pv.extras.wheels.slice(0,1)].filter((r) => r.visible);
         assert.equal(shown.length, 1, `${id}/${ride}`);
         const seated = ride === 'bike' || ride === 'boat';
         assert.ok(pv.legs.every((l) => l.visible === !seated) && pv.seatLegs.every((l) => l.visible === seated), `${id}/${ride} legs`);
@@ -238,4 +238,86 @@ test('draw calls: the extra parts of a skin are merged per material (a handful o
   }
   pv.dispose();
   bv.dispose();
+});
+
+import { activeOutfit, routeSkin, CREW } from '../src/logic/crew.js';
+import { defaultCosmetics, equip, owns, sanitizeCosmetics } from '../src/logic/cosmetics.js';
+
+test('route cast selects one local per level and offers two free outfits each', () => {
+  const cos = defaultCosmetics();
+  const ids = ['radu','mira','dani','lia','alex'];
+  assert.equal(CREW.length, 10);
+  assert.deepEqual(BIOMES.map((_, i) => routeSkin(activeOutfit(cos), i)), ids);
+  for (const [i,id] of ids.entries()) {
+    assert.deepEqual(CREW.filter(c => c.route === i).map(c => c.id), [id,id+'2']);
+    for (const look of [id,id+'2']) {
+      assert.ok(owns(cos, 'boy', look));
+      assert.ok(equip(cos, 'boy', look));
+      const saved = sanitizeCosmetics(JSON.parse(JSON.stringify(cos)));
+      assert.equal(routeSkin(activeOutfit(saved), i),look);
+      assert.equal(routeSkin(activeOutfit(saved), (i+1)%5),look);
+    }
+  }
+  assert.ok(equip(cos,'boy','clasic'));
+  assert.equal(routeSkin(activeOutfit(sanitizeCosmetics(cos)), 3),'clasic');
+  assert.ok(equip(cos,'boy','auto'));
+  assert.equal(routeSkin(activeOutfit(sanitizeCosmetics(cos)), 3),'lia');
+});
+
+test('inline skates replace the board and leave no wheels or skating pose on another outfit', () => {
+  const v = new PlayerView(fakeScene), p = new PlayerState();
+  v.setRide('skate',false);
+  for (const id of ['lia','lia2']) {
+    v.setSkin(id);
+    v.update(p,1/30,{riding:true,speed:14});
+    assert.equal(v.skate.visible,false);
+    assert.deepEqual(v.extras.wheels.map(w=>w.visible),[true,true]);
+    assert.ok(v.legs[0].position.x<0 && v.legs[1].position.x>0);
+    const wheels = v.extras.wheels;
+    v.setRide('bike',false);
+    assert.ok(wheels.every(w=>!w.visible));
+    v.setRide('skate',false);
+    v.setSkin('mira');
+    assert.ok(wheels.every(w=>!w.parent));
+    assert.equal(v.skate.visible,true);
+    assert.deepEqual(v.legs.map(l=>l.position.x),[0,0]);
+  }
+  v.dispose();
+});
+
+import { runnerFor, wearerOf, RUNNERS } from '../src/logic/crew.js';
+import { buy } from '../src/logic/cosmetics.js';
+
+test('five shared costumes retain the selected runner, wheel rig and ownership after reload', () => {
+  const before = {...SkinKit.live};
+  const v = new PlayerView(fakeScene);
+  const c = defaultCosmetics(), wallet = { coins:50000, crowns:5000 };
+  for (const id of ['schior','salvamont','junii','stegar','mascota']) {
+    assert.equal(equip(c,'boy',id),false);
+    assert.ok(buy(c,wallet,'boy',id).ok);
+    const balance = {...wallet};
+    const visuals = new Set();
+    for(const person of RUNNERS) {
+      assert.ok(equip(c,'boy',person.id+'2'));
+      assert.ok(equip(c,'boy',id));
+      const saved = sanitizeCosmetics(JSON.parse(JSON.stringify(c)));
+      assert.equal(wearerOf(saved),person.id);
+      assert.equal(runnerFor(saved,0),person.id);
+      v.setSkin(id,runnerFor(saved,0));
+      for(const ride of RIDES) {
+        v.setRide(ride,ride==='snowboard');
+        v.update(new PlayerState(),1/60,{riding:true,speed:14});
+        assert.equal(v.rollers,person.id==='lia' && ride==='skate');
+      }
+      visuals.add(v.skinMats.skin.color.getHex()+'-'+v.skinMats.strap.color.getHex());
+    }
+    assert.equal(visuals.size,5);
+    assert.deepEqual(wallet,balance);
+    assert.ok(equip(c,'boy',id,'auto'));
+    assert.deepEqual(BIOMES.map((_,i)=>runnerFor(c,i)),RUNNERS.map(p=>p.id));
+    assert.equal(equip(c,'boy',id,'invalid'),false);
+    assert.equal(wearerOf(sanitizeCosmetics({...c,wearer:'invalid'})),'auto');
+  }
+  v.dispose();
+  assert.deepEqual(SkinKit.live,before);
 });

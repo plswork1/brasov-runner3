@@ -22,7 +22,10 @@ export async function createFirebaseCloud(config, providers) {
 
 // Keep SDK calls injectable so the real adapter can be tested without opening a popup.
 export function firebaseServices(A, F, app, providers) {
-  const auth = A.getAuth(app);
+  // A standalone HTML file only needs password auth.
+  const auth = globalThis.location?.protocol === 'file:' && !providers.includes('google')
+    ? A.initializeAuth(app, { persistence: [A.browserLocalPersistence, A.inMemoryPersistence] })
+    : A.getAuth(app);
   auth.languageCode = 'ro';
   const db = F.getFirestore(app);
   const ref = (uid) => F.doc(db, 'saves', uid);
@@ -34,7 +37,11 @@ export function firebaseServices(A, F, app, providers) {
     return { uid: u.uid, name: u.displayName || 'Jucător', provider: provider === 'password' ? 'email' : provider.replace('.com', '') };
   };
   const makeProvider = (id) => {
-    if (id === 'google') return new A.GoogleAuthProvider();
+    if (id === 'google') {
+      const provider = new A.GoogleAuthProvider();
+      provider.setCustomParameters?.({ prompt: 'select_account' });
+      return provider;
+    }
     if (id === 'apple') {
       const p = new A.OAuthProvider('apple.com');
       p.addScope('name');
