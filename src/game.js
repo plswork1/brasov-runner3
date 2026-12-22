@@ -63,7 +63,7 @@ export class Game {
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: !this.mobile,
+      antialias: true, // also on phones: without it the edges look like a low-resolution picture
       powerPreference: 'high-performance',
     });
     this.renderer.setClearColor(0xd7e7f6);
@@ -82,8 +82,14 @@ export class Game {
     this.renderer.info.autoReset = false;
 
     // Adaptive quality: pixel-ratio steps (index 0 = best)
-    const maxDpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.dprSteps = [maxDpr, Math.min(maxDpr, 1.5), 1, 0.75];
+    // Phones have dense screens: below 1.5 the picture is visibly blurry, so they give up effects instead.
+    const dpr = window.devicePixelRatio || 1;
+    const maxDpr = Math.min(dpr, this.mobile ? 2.5 : 2);
+    this.dprSteps = this.mobile ? [2.5, 2, 1.75, 1.5].map((v) => Math.min(dpr, v)) : [maxDpr, Math.min(maxDpr, 1.5), 1, 0.75];
+    this.polarDpr = Math.min(dpr, this.mobile ? 3 : 2);
+    this.capped = false;
+    this.settle = 0;
+    this.beforeDrop = null;
     this.qualityLevel = 0;
     this.fpsT = 0;
     this.fpsN = 0;
@@ -342,6 +348,7 @@ export class Game {
 
   /** Called when the tab/app goes to the background or the phone is rotated away. */
   autoPause() {
+    if (this.state === 'winter') return this.winter.pause();
     if (this.state === 'intro') this.finishIntro();
     if (this.state === 'playing') this.pause();
   }
@@ -1281,6 +1288,7 @@ export class Game {
 
   loop(now) {
     requestAnimationFrame(this.loop);
+    if (this.saver && now - this.last < 31) return; // battery saver: 30 frames a second
     this.frame(now);
   }
 
@@ -1289,6 +1297,7 @@ export class Game {
     const real = Math.max(0, (now - this.last) / 1000);
     this.last = now;
     const dt = Math.min(real, MAX_FRAME);
+    if (this.state === 'winter') return this.winter.frame(dt, real);
 
     // v3 "hit stop": the picture freezes for a few hundredths of a second when the player is hit
     const frozen = this.hitStop > 0;
@@ -1304,9 +1313,10 @@ export class Game {
   resize() {
     const w = Math.max(1, this.canvas.clientWidth || window.innerWidth);
     const h = Math.max(1, this.canvas.clientHeight || window.innerHeight);
-    this.renderer.setPixelRatio(this.dprSteps[this.qualityLevel]);
+    this.renderer.setPixelRatio(this.state === 'winter' ? this.polarDpr : this.dprSteps[this.qualityLevel]);
     this.renderer.setSize(w, h, false);
-    this.post.setSize(w, h, this.dprSteps[this.qualityLevel]);
+    if (this.state === 'winter') this.post._free(); // the polar scene draws straight to the canvas
+    else this.post.setSize(w, h, this.dprSteps[this.qualityLevel]);
     const aspect = w / h;
     this.camera.aspect = aspect;
     // Keep the three lanes fully visible on narrow (portrait) screens by widening the vertical FOV
@@ -1326,6 +1336,12 @@ export class Game {
     if (this.state !== 'playing' || this.runTime < 2.5 || document.hidden) {
       this.fpsT = 0;
       this.fpsN = 0;
+      this.lowFpsCount = 0;
+      this.beforeDrop = null;
+      return;
+    }
+    if (this.settle > 0) {
+      this.settle -= real;
       return;
     }
     this.fpsT += real;
@@ -1335,11 +1351,25 @@ export class Game {
     this.fps = fps;
     this.fpsT = 0;
     this.fpsN = 0;
-    this.lowFpsCount = fps < 45 ? this.lowFpsCount + 1 : 0;
-    if (this.lowFpsCount >= 2 && this.qualityLevel < this.dprSteps.length - 1) {
+    this.lowFpsCount = fps < (this.capped ? 26 : 45) ? this.lowFpsCount + 1 : 0;
+    if (this.lowFpsCount < 2) return;
+    this.lowFpsCount = 0;
+    if (this.qualityLevel < this.dprSteps.length - 1) {
+      this.beforeDrop ??= { fps, level: this.qualityLevel };
       this.qualityLevel++;
-      this.lowFpsCount = 0;
       this.applyQuality();
+      this.settle = 1; // new targets and shaders cost a moment that says nothing about the speed
+    } else if (this.beforeDrop && this.mobile && !this.capped) {
+      // Low Power Mode limits a phone to 30 fps. If even the lowest level brought nothing, the graphics
+      // are not the limit: go back to the sharp picture and only react to a really low frame rate.
+      const { fps: old, level } = this.beforeDrop;
+      if (old >= 27 && fps < old * 1.1) {
+        this.capped = true;
+        this.qualityLevel = level;
+        this.applyQuality();
+        this.settle = 1;
+      }
+      this.beforeDrop = null;
     }
   }
 
@@ -1352,6 +1382,17 @@ export class Game {
     this.fx.setQuality(lvl);
     this.post.setQuality(lvl);
     this.resize();
+  }
+
+  /** Battery saver: 30 frames a second, the lightest effects and a lower (still clear) resolution. */
+  setSaver(on) {
+    if (!!this.saver === on) return;
+    this.saver = this.capped = on;
+    if (on) this.fullPolarDpr = this.polarDpr;
+    this.polarDpr = on ? Math.min(this.polarDpr, 1.5) : this.fullPolarDpr;
+    this.qualityLevel = on ? this.dprSteps.length - 1 : 0;
+    this.beforeDrop = null;
+    this.applyQuality();
   }
 
   setShadows(on) {

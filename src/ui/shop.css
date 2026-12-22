@@ -1,0 +1,58 @@
+/* Both stores: the advert window (display only) and the goods paid with in-game currency. */
+.ad-window{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 6px}
+.ad-pack,#polar .ad-pack{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;padding:20px 6px 8px;border:2px solid #9fe4ff;border-radius:20px;background:linear-gradient(170deg,#3aa4ee,#1a55b4 60%,#0d2f7c);box-shadow:0 5px 0 #071c4a,0 10px 18px #0211357a,inset 0 2px #ffffff70;color:#fff;font:inherit;text-align:center;cursor:pointer;touch-action:manipulation;transition:transform .16s,filter .16s}
+.ad-pack.chest,#polar .ad-pack.chest{background:linear-gradient(170deg,#c06bff,#6a2ed0 60%,#34107f);border-color:#e9b8ff;box-shadow:0 5px 0 #250a5c,0 10px 18px #0211357a,inset 0 2px #ffffff70}
+.ad-pack.vault,#polar .ad-pack.vault{background:linear-gradient(170deg,#ff7f8d,#d81f58 60%,#7c0c46);border-color:#ffc3b5;box-shadow:0 5px 0 #560630,0 10px 18px #0211357a,inset 0 2px #ffffff70}
+.ad-pack.hero,#polar .ad-pack.hero{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:12px;padding:26px 14px 14px 10px;min-height:150px;text-align:left;border:3px solid #fff3ad;background:linear-gradient(100deg,#ff9d1a,#ff4e4e 48%,#a81c8d);box-shadow:0 6px 0 #6a0f4d,0 12px 26px #ff7a1a55,inset 0 2px #fff9}
+.ad-pack::before{content:'';position:absolute;z-index:-1;width:260%;aspect-ratio:1;left:50%;top:38%;translate:-50% -50%;background:repeating-conic-gradient(#ffffff2b 0 10deg,transparent 10deg 20deg);-webkit-mask:radial-gradient(closest-side,#000,transparent 62%);mask:radial-gradient(closest-side,#000,transparent 62%);animation:ad-rays 26s linear infinite}
+.ad-pack.hero::before{left:20%;width:150%}
+.ad-pack::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,#ffffff8c 50%,transparent 60%);transform:translateX(-110%);animation:ad-shine 4.6s ease-in-out infinite}
+.ad-pack:nth-child(3)::after{animation-delay:.8s}.ad-pack:nth-child(4)::after{animation-delay:1.6s}
+.ad-pack svg{width:min(100%,92px);flex:none;filter:drop-shadow(0 5px 4px #0009);animation:ad-bob 3s ease-in-out infinite}
+.ad-pack.hero svg{width:clamp(96px,30%,140px)}
+.ad-flag{position:absolute;left:0;right:0;top:0;padding:3px 4px;background:linear-gradient(#fff08a,#ffb916);color:#56210a;font-size:9px;font-weight:950;letter-spacing:.05em;text-align:center;text-shadow:none;white-space:nowrap}
+.hero .ad-flag{right:auto;padding:4px 16px;font-size:11px;border-radius:0 0 14px 0}
+.ad-copy{display:flex;flex-direction:column;gap:3px;min-width:0;width:100%}
+.ad-copy strong{font-size:13px;font-weight:950;line-height:1.1;text-shadow:0 2px #0006}
+.hero .ad-copy strong{font-size:clamp(20px,5.4vw,27px);font-style:italic;letter-spacing:-.03em}
+.ad-copy em{font-size:12px;font-style:normal;font-weight:700;opacity:.95}
+.ad-gives b{display:block;font-size:14px;font-weight:950;color:#fff3a0;text-shadow:0 1px 2px #0009}
+.ad-gives small{font-size:11px;color:#fff}
+.hero .ad-gives b{font-size:17px}
+.ad-price{padding:7px 10px;width:100%;border-radius:12px;background:linear-gradient(#a8ff6a,#35c53b 55%,#1fa43a);border:2px solid #e3ffc6;box-shadow:0 3px #0b6326;color:#fff;font-size:15px;font-weight:1000;text-shadow:0 2px #0b6326;white-space:nowrap;text-align:center}
+.hero .ad-price{position:absolute;right:12px;bottom:12px;width:auto;font-size:19px;padding:8px 14px}
+.hero .ad-copy{padding-bottom:34px}
+.ad-small{margin:8px 0 14px!important;font-size:11px!important;opacity:.85;text-align:center}
+@media(hover:hover){.ad-pack:hover,#polar .ad-pack:enabled:hover{transform:translateY(-4px) scale(1.02);filter:brightness(1.08)}}
+.ad-pack:active,#polar .ad-pack:active{transform:translateY(3px)}
+@keyframes ad-rays{to{rotate:360deg}}
+@keyframes ad-shine{0%,60%{transform:translateX(-110%)}85%,100%{transform:translateX(110%)}}
+@keyframes ad-bob{50%{transform:translateY(-4px) rotate(2deg)}}
+.ad-note-box{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:#020a26c4;backdrop-filter:blur(5px)}
+.ad-note-box>div{width:min(100%,340px);padding:18px 20px 20px;border-radius:26px;border:3px solid #fff1a6;background:linear-gradient(#2d7fd6,#12326f);box-shadow:0 8px 0 #071b45,0 18px 40px #000a;text-align:center;color:#fff;animation:ad-pop .32s cubic-bezier(.3,1.6,.5,1)}
+.ad-note-box svg{width:96px}
+.ad-note-box h3{margin:4px 0 8px;font-size:25px;font-weight:1000;font-style:italic;color:#ffe25c;text-shadow:0 3px #0a2350}
+.ad-note-box p{margin:0 0 16px;font-size:15px;line-height:1.4;font-weight:650}
+.ad-ok,#polar .ad-ok{width:100%;min-height:50px;border:2px solid #fff59e;border-radius:16px;background:linear-gradient(#fff47d,#ffcb20 53%,#ff9a10);box-shadow:0 4px #bf5304;color:#122149;font:italic 950 18px/1 "Segoe UI",sans-serif;cursor:pointer}
+@keyframes ad-pop{from{opacity:0;transform:scale(.7)}}
+
+.shop-gift,.shop-winter{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border-radius:18px;border:2px solid #8fffc4;background:linear-gradient(110deg,#0d8f6e,#13b77f 60%,#57dd8d);box-shadow:0 4px #07493c;color:#fff;text-align:left}
+.shop-gift b,.shop-gift small{display:block}
+.shop-gift>span:nth-child(2){flex:1}
+.shop-gift small{font-size:12px;font-weight:650}
+.shop-gift-ico{font-size:32px;animation:ad-bob 2.4s infinite}
+.shop-gift .btn{width:auto;margin:0;flex:none}
+.shop-title{margin:20px 0 9px;font-size:17px;font-weight:950;font-style:italic;color:#ffe25c;text-shadow:0 2px #082048;text-align:left}
+.shop-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:9px}
+.shop-item{display:flex;flex-direction:column;align-items:center;gap:7px;padding:11px 8px 9px;border-radius:18px;border:1px solid #86dcff80;background:radial-gradient(circle at 50% 22%,#54b8f2,#1a5aa6 55%,#0e356f);box-shadow:0 4px #041d42,inset 0 1px #fff5}
+.shop-item .bust{width:74px}
+.shop-item .card-ico{font-size:40px;line-height:74px}
+.shop-name{flex:1;text-align:center;font-size:14px;line-height:1.15}
+.shop-name small{display:block;font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:#bff0ff;margin-bottom:2px}
+.shop-item .btn{width:100%;margin:0}
+.shop-winter{margin:16px 0 4px;border-color:#fff3ad;background:linear-gradient(115deg,#5a113d,#d82047 67%,#ff6445);box-shadow:0 4px #761133;font:inherit;cursor:pointer;touch-action:manipulation}
+.shop-winter b{font-size:18px;font-style:italic;font-weight:950}
+.shop-winter small{flex:1}
+.shop-winter span{font-size:26px;font-weight:900}
+@media(max-width:420px){.ad-window{gap:7px}.ad-pack{padding-inline:4px}.ad-price{font-size:13px;padding-inline:3px}.hero .ad-price{font-size:17px}.shop-winter small{display:none}.shop-winter span{margin-left:auto}}
+@media(prefers-reduced-motion:reduce){.ad-pack::before,.ad-pack::after,.ad-pack svg,.shop-gift-ico,.ad-note-box>div{animation:none}}

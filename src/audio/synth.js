@@ -142,142 +142,122 @@ export function noiseBurst(env, dest, o) {
 }
 
 // ---- sound effects --------------------------------------------------------------------------------
+// 3.9: every effect is soft on purpose. Rounded attacks, no squares or saws, no hiss above ~4 kHz, and the
+// frequent ones (coin, flake, lane, tap) are short, low and quiet, because they are heard thousands of times.
 // MIDI notes of a C major pentatonic ladder: the coin sound climbs it with the streak.
-export const COIN_LADDER = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
+export const COIN_LADDER = [67, 69, 72, 74, 76, 79, 81, 84];
 
-const chord = (env, d, t, notes, o = {}) =>
-  notes.forEach((m, i) => tone(env, d, { t: t + i * (o.gap ?? 0.06), f0: mtof(m), type: 'triangle', vol: 0.1, dur: 0.16, ...o.voice }));
+/** A wooden, marimba-like note: the voice of almost every effect. */
+const mallet = (env, d, t, m, vol = 0.08, dur = 0.3) => {
+  const f = mtof(m);
+  tone(env, d, { t, f0: f, dur, vol, attack: 0.006 });
+  tone(env, d, { t, f0: f * 2, dur: dur * 0.45, vol: vol * 0.16, attack: 0.006 });
+};
+/** Several mallet notes one after the other, ringing into each other. */
+const run = (env, d, t, notes, { gap = 0.075, vol = 0.07, dur = 0.42 } = {}) => notes.forEach((m, i) => mallet(env, d, t + i * gap, m, vol, dur));
+/** A puff of air: filtered low noise that swells and fades. */
+const puff = (env, d, t, dur, vol, freq, f1 = freq) => noiseBurst(env, d, { t, dur, vol, freq, f1, type: 'lowpass', attack: dur * 0.35 });
 
 export const EFFECTS = {
-  /** A coin: a small bell whose pitch climbs the pentatonic ladder with the streak. */
+  /** A coin: one quiet wooden note; the pitch climbs with the streak and then swings around the top. */
   coin(env, d, t, streak = 1) {
-    const i = Math.min(Math.max(1, streak | 0) - 1, COIN_LADDER.length - 1);
-    const f = mtof(COIN_LADDER[i]) * jit(env, 0.004);
-    tone(env, d, { t, f0: f, dur: 0.26, vol: 0.1, attack: 0.002 });
-    tone(env, d, { t, f0: f * 2.01, dur: 0.14, vol: 0.05, attack: 0.002 });
-    tone(env, d, { t, f0: f * 3.98, dur: 0.07, vol: 0.022, attack: 0.002 });
-    noiseBurst(env, d, { t, dur: 0.025, vol: 0.03, freq: 6500, type: 'highpass' });
-    if (streak >= 10) tone(env, d, { t: t + 0.05, f0: f * 2, dur: 0.2, vol: 0.04, attack: 0.002 });
+    const n = Math.max(1, streak | 0) - 1;
+    const last = COIN_LADDER.length - 1;
+    const i = n <= last ? n : last - [0, 2, 1, 3][(n - last) % 4];
+    mallet(env, d, t, COIN_LADDER[i], 0.075, 0.22);
+  },
+  /** A snowflake in the sleigh event: they come in long lines, so it is hardly more than a drip. */
+  flake(env, d, t, streak = 1) {
+    mallet(env, d, t, [67, 72, 74, 79, 76, 72, 81, 79][Math.max(0, streak | 0) % 8], 0.055, 0.22);
+  },
+  boost(env, d, t) {
+    puff(env, d, t, 0.55, 0.12, 500, 1700);
+    run(env, d, t, [60, 67, 72], { gap: 0.05, vol: 0.06, dur: 0.4 });
+  },
+  bump(env, d, t) {
+    tone(env, d, { t, f0: 120, f1: 60, dur: 0.24, vol: 0.2, attack: 0.008 });
+    puff(env, d, t, 0.2, 0.09, 700, 300);
   },
   nearMiss(env, d, t, chain = 1) {
-    const k = 1 + 0.07 * Math.min(Math.max(1, chain | 0) - 1, 6);
-    noiseBurst(env, d, { t, dur: 0.26, vol: 0.2, freq: 500 * k, f1: 3800 * k, q: 1.4, type: 'bandpass', attack: 0.05, pan: 0.0 });
-    tone(env, d, { t, f0: 620 * k, f1: 1500 * k, dur: 0.18, vol: 0.06, type: 'triangle' });
-    if (chain >= 2) tone(env, d, { t: t + 0.12, f0: 1760 * k, dur: 0.18, vol: 0.06, attack: 0.002 });
+    const k = 1 + 0.05 * Math.min(Math.max(1, chain | 0) - 1, 6);
+    puff(env, d, t, 0.24, 0.1, 600 * k, 1500 * k);
   },
-  /** Milestone fanfare for a coin streak (10, 20, 30...). */
+  /** Milestone of a coin streak (10, 20, 30...). */
   combo(env, d, t, streak = 10) {
-    const root = 72 + Math.min(Math.floor(streak / 10), 5) * 2;
-    [0, 4, 7, 12].forEach((s, i) => {
-      const last = i === 3;
-      tone(env, d, { t: t + i * 0.065, f0: mtof(root + s), type: 'triangle', dur: last ? 0.5 : 0.18, vol: 0.1 });
-      tone(env, d, { t: t + i * 0.065, f0: mtof(root + s + 12) * 1.002, dur: last ? 0.4 : 0.12, vol: 0.04 });
-    });
-    noiseBurst(env, d, { t: t + 0.2, dur: 0.4, vol: 0.05, freq: 7000, type: 'highpass' });
+    const root = 60 + Math.min(Math.floor(streak / 10), 5) * 2;
+    run(env, d, t, [root, root + 4, root + 7, root + 12], { gap: 0.07, vol: 0.06 });
   },
   powerUp(env, d, t, type) {
-    const base = { magnet: 523, board: 659, jetpack: 784, shield: 587, slowmo: 440 }[type] ?? 600;
-    [1, 1.25, 1.5, 2].forEach((k, i) => {
-      tone(env, d, { t: t + i * 0.07, f0: base * k, dur: 0.16, type: 'triangle', vol: 0.11 });
-      tone(env, d, { t: t + i * 0.07, f0: base * k * 2, dur: 0.1, vol: 0.03 });
-    });
-    if (type === 'jetpack') noiseBurst(env, d, { t: t + 0.1, dur: 0.6, vol: 0.22, freq: 300, f1: 1600 });
-    if (type === 'slowmo') tone(env, d, { t, f0: 880, f1: 220, dur: 0.5, vol: 0.08 });
-    if (type === 'shield') noiseBurst(env, d, { t, dur: 0.3, vol: 0.06, freq: 5000, type: 'highpass' });
+    const root = { magnet: 60, board: 62, jetpack: 64, shield: 57, slowmo: 55 }[type] ?? 60;
+    run(env, d, t, [root, root + 7, root + 12, root + 16], { gap: 0.08, vol: 0.075, dur: 0.5 });
+    if (type === 'jetpack') puff(env, d, t + 0.1, 0.6, 0.13, 300, 1100);
+    if (type === 'slowmo') tone(env, d, { t, f0: 440, f1: 220, dur: 0.6, vol: 0.05, attack: 0.05 });
   },
   shieldBreak(env, d, t) {
-    noiseBurst(env, d, { t, dur: 0.3, vol: 0.22, freq: 4200, type: 'highpass', f1: 2000 });
-    [1320, 990, 660].forEach((f, i) => tone(env, d, { t: t + i * 0.05, f0: f * jit(env, 0.01), dur: 0.14, type: 'triangle', vol: 0.11 }));
-    tone(env, d, { t, f0: 180, f1: 60, dur: 0.2, vol: 0.15 });
+    run(env, d, t, [76, 71, 64], { gap: 0.06, vol: 0.075, dur: 0.35 });
+    tone(env, d, { t, f0: 150, f1: 70, dur: 0.24, vol: 0.14, attack: 0.01 });
   },
   crown(env, d, t) {
-    chord(env, d, t, [79, 83, 86, 91], { gap: 0.06, voice: { dur: 0.22, vol: 0.1 } });
-    tone(env, d, { t: t + 0.18, f0: mtof(103), dur: 0.35, vol: 0.04 });
+    run(env, d, t, [67, 71, 74, 79, 83], { gap: 0.08, vol: 0.06, dur: 0.7 });
   },
   claim(env, d, t) {
-    tone(env, d, { t, f0: 660, dur: 0.1, type: 'triangle', vol: 0.1 });
-    tone(env, d, { t: t + 0.08, f0: 990, dur: 0.2, type: 'triangle', vol: 0.1 });
-    tone(env, d, { t: t + 0.08, f0: 1980, dur: 0.12, vol: 0.03 });
+    run(env, d, t, [64, 71, 76], { gap: 0.08, vol: 0.07, dur: 0.5 });
   },
   revive(env, d, t) {
-    tone(env, d, { t, f0: 220, f1: 880, dur: 0.45, vol: 0.13 });
-    noiseBurst(env, d, { t, dur: 0.45, vol: 0.06, freq: 500, f1: 4000, type: 'bandpass' });
-    chord(env, d, t + 0.3, [72, 76, 79, 84], { gap: 0.07, voice: { dur: 0.3, vol: 0.1 } });
+    puff(env, d, t, 0.5, 0.08, 400, 1500);
+    run(env, d, t, [60, 64, 67, 72, 76], { gap: 0.09, vol: 0.075, dur: 0.75 });
   },
   deny(env, d, t) {
-    tone(env, d, { t, f0: 200, f1: 150, dur: 0.16, type: 'square', vol: 0.06, lp: 900 });
-    tone(env, d, { t: t + 0.09, f0: 170, f1: 120, dur: 0.16, type: 'square', vol: 0.05, lp: 900 });
+    mallet(env, d, t, 55, 0.08, 0.16);
+    mallet(env, d, t + 0.1, 52, 0.08, 0.22);
   },
   tap(env, d, t) {
-    tone(env, d, { t, f0: 520 * jit(env, 0.02), dur: 0.045, type: 'triangle', vol: 0.08 });
+    mallet(env, d, t, 69, 0.065, 0.1);
   },
   powerEnd(env, d, t) {
-    tone(env, d, { t, f0: 660, f1: 330, dur: 0.28, type: 'triangle', vol: 0.1 });
-    tone(env, d, { t: t + 0.04, f0: 330, f1: 165, dur: 0.28, vol: 0.05 });
+    run(env, d, t, [67, 62, 57], { gap: 0.09, vol: 0.055, dur: 0.35 });
   },
   superJump(env, d, t) {
-    tone(env, d, { t, f0: 300, f1: 900, dur: 0.24, vol: 0.14 });
-    tone(env, d, { t, f0: 150, f1: 450, dur: 0.24, vol: 0.08, type: 'triangle' });
-    noiseBurst(env, d, { t, dur: 0.25, vol: 0.1, freq: 800, f1: 5000, type: 'bandpass' });
+    tone(env, d, { t, f0: 200, f1: 480, dur: 0.32, vol: 0.09, attack: 0.03 });
+    puff(env, d, t, 0.45, 0.13, 500, 1900);
   },
   warp(env, d, t) {
-    noiseBurst(env, d, { t, dur: 0.9, vol: 0.22, freq: 400, f1: 5200, type: 'bandpass', q: 1.2, attack: 0.5 });
-    tone(env, d, { t, f0: 200, f1: 1200, dur: 0.6, vol: 0.12 });
-    tone(env, d, { t, f0: 100, f1: 600, dur: 0.6, vol: 0.07, type: 'triangle' });
-    [72, 76, 79, 84].forEach((m, i) => {
-      tone(env, d, { t: t + 0.35 + i * 0.06, f0: mtof(m), dur: 0.45, type: 'triangle', vol: 0.09 });
-      tone(env, d, { t: t + 0.35 + i * 0.06, f0: mtof(m + 12), dur: 0.35, vol: 0.03 });
-    });
+    puff(env, d, t, 1, 0.14, 300, 2000);
+    tone(env, d, { t, f0: 150, f1: 450, dur: 0.8, vol: 0.06, attack: 0.2 });
+    run(env, d, t + 0.3, [60, 64, 67, 71, 74], { gap: 0.09, vol: 0.06, dur: 0.8 });
   },
   splash(env, d, t) {
-    noiseBurst(env, d, { t, dur: 0.4, vol: 0.18, freq: 2600, f1: 500 });
-    noiseBurst(env, d, { t: t + 0.03, dur: 0.18, vol: 0.07, freq: 5000, type: 'highpass' });
-    tone(env, d, { t, f0: 260, f1: 90, dur: 0.18, vol: 0.1 });
+    puff(env, d, t, 0.38, 0.14, 1800, 500);
+    tone(env, d, { t, f0: 240, f1: 110, dur: 0.18, vol: 0.07, attack: 0.01 });
   },
   jump(env, d, t) {
-    const k = jit(env, 0.04);
-    tone(env, d, { t, f0: 280 * k, f1: 560 * k, dur: 0.15, vol: 0.13 });
-    tone(env, d, { t, f0: 560 * k, f1: 1120 * k, dur: 0.1, vol: 0.03, type: 'triangle' });
-    noiseBurst(env, d, { t, dur: 0.08, vol: 0.03, freq: 3000, type: 'highpass' });
+    const k = jit(env, 0.03);
+    tone(env, d, { t, f0: 230 * k, f1: 380 * k, dur: 0.16, vol: 0.075, attack: 0.015 });
   },
   slide(env, d, t) {
-    noiseBurst(env, d, { t, dur: 0.28, vol: 0.13, freq: 2600 * jit(env, 0.05), f1: 900, type: 'bandpass', q: 0.9 });
+    puff(env, d, t, 0.26, 0.09, 1300 * jit(env, 0.05), 600);
   },
   lane(env, d, t) {
-    const k = jit(env, 0.05);
-    tone(env, d, { t, f0: 420 * k, f1: 330 * k, dur: 0.06, type: 'triangle', vol: 0.08 });
-    noiseBurst(env, d, { t, dur: 0.06, vol: 0.04, freq: 2200, type: 'bandpass' });
+    puff(env, d, t, 0.09, 0.075, 900 * jit(env, 0.06), 600);
   },
   hit(env, d, t) {
-    noiseBurst(env, d, { t, dur: 0.35, vol: 0.34, freq: 2400, f1: 200 });
-    tone(env, d, { t, f0: 130, f1: 38, dur: 0.38, vol: 0.34 });
-    tone(env, d, { t, f0: 160, f1: 50, dur: 0.3, type: 'sawtooth', vol: 0.1, lp: 900 });
-    noiseBurst(env, d, { t, dur: 0.03, vol: 0.14, freq: 3000, type: 'highpass' });
+    tone(env, d, { t, f0: 120, f1: 45, dur: 0.34, vol: 0.28, attack: 0.006 });
+    puff(env, d, t, 0.26, 0.16, 900, 250);
   },
   growl(env, d, t) {
     const s = t + 0.1;
-    tone(env, d, { t: s, f0: 95, f1: 60, dur: 0.7, type: 'sawtooth', vol: 0.11, lp: 420, attack: 0.08 });
-    tone(env, d, { t: s, f0: 98, f1: 62, dur: 0.7, type: 'sawtooth', vol: 0.08, lp: 420, attack: 0.08, detune: 12 });
-    tone(env, d, { t: s, f0: 140, f1: 80, dur: 0.6, type: 'square', vol: 0.04, lp: 500, attack: 0.08 });
-    noiseBurst(env, d, { t: s, dur: 0.7, vol: 0.06, freq: 350, type: 'bandpass', q: 1.5, attack: 0.1 });
+    tone(env, d, { t: s, f0: 92, f1: 62, dur: 0.75, type: 'triangle', vol: 0.14, lp: 320, attack: 0.12 });
+    tone(env, d, { t: s, f0: 96, f1: 65, dur: 0.75, type: 'sawtooth', vol: 0.045, lp: 260, attack: 0.12, detune: 14 });
+    puff(env, d, s, 0.7, 0.06, 260);
   },
   escape(env, d, t) {
-    [440, 660, 880].forEach((f, i) => {
-      tone(env, d, { t: t + i * 0.1, f0: f, dur: i === 2 ? 0.25 : 0.12, type: 'triangle', vol: 0.12 });
-      tone(env, d, { t: t + i * 0.1, f0: f * 2, dur: 0.1, vol: 0.03 });
-    });
+    run(env, d, t, [64, 67, 72], { gap: 0.1, vol: 0.075, dur: 0.45 });
   },
   start(env, d, t) {
-    [392, 523, 784].forEach((f, i) => {
-      tone(env, d, { t: t + i * 0.1, f0: f, dur: i === 2 ? 0.22 : 0.12, type: 'triangle', vol: 0.12 });
-      tone(env, d, { t: t + i * 0.1, f0: f * 2, dur: 0.1, vol: 0.03 });
-    });
+    run(env, d, t, [55, 62, 67], { gap: 0.11, vol: 0.08, dur: 0.5 });
   },
   gameOver(env, d, t) {
-    [400, 320, 240, 160].forEach((f, i) => {
-      tone(env, d, { t: t + i * 0.18, f0: f, f1: f * 0.94, dur: 0.24, type: 'sawtooth', vol: 0.1, lp: 1400 });
-      tone(env, d, { t: t + i * 0.18, f0: f / 2, dur: 0.24, vol: 0.08 });
-    });
+    run(env, d, t, [67, 64, 60, 55], { gap: 0.2, vol: 0.075, dur: 0.6 });
   },
 };
 

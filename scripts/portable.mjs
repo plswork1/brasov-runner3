@@ -2,7 +2,10 @@
 import { build } from 'vite';
 import { readFileSync, writeFileSync } from 'node:fs';
 
+const demo = process.argv.includes('--demo');
+const test = process.argv.includes('--test'); // everything unlocked, separate save
 const result = await build({
+  define: { __POLAR_DEMO__: JSON.stringify(demo), __TEST_EDITION__: JSON.stringify(test) },
   mode: 'capacitor',
   build: {
     write: false,
@@ -20,5 +23,5 @@ const page = html.replace(/<link[^>]+(?:stylesheet|apple-touch-icon)[^>]*>/g, ''
   .replace('icons/icon.svg', 'data:image/svg+xml;base64,' + icon)
   .replace(/<script type="module"[^>]*><\/script>/, () =>
     '<style>' + css + '</style><script type="module">' + js[0].code.replace(/<\/script/gi, '<\\/script') + '</script>');
-writeFileSync('Brasov-Runner.html', page);
+writeFileSync(test ? 'Brasov-Runner-TEST.html' : demo ? 'Brasov-Runner-Demo-Craciun.html' : 'Brasov-Runner.html', page);
 

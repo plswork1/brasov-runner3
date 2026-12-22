@@ -29,7 +29,7 @@ function drawn(root) {
 test('every skin of the catalog has a 3D definition, and the other way round', () => {
   assert.deepEqual(COSMETICS.boy.map((s) => s.id).sort(), [...BOY_SKIN_IDS].sort());
   assert.deepEqual(COSMETICS.bear.map((s) => s.id).sort(), [...BEAR_SKIN_IDS].sort());
-  assert.equal(BOY_SKIN_IDS.length, 16, 'six classics and ten route outfits');
+  assert.equal(BOY_SKIN_IDS.length, 18, 'six classics, ten route outfits and two winter pilots');
   assert.ok(BEAR_SKIN_IDS.length - 1 >= 1 && BEAR_SKIN_IDS.length - 1 <= 2, '1-2 new bear skins');
   for (const s of Object.values(BOY_SKINS)) {
     for (const k of Object.keys(s.colors)) assert.ok(k in BASE_COLORS, `${s.id}: unknown color slot ${k}`);

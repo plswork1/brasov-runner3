@@ -131,7 +131,7 @@ test('strict validation: every field of an edited save is checked and repaired',
   assert.deepEqual([s.cosmetics.equipped.boy, s.cosmetics.equipped.bear], ['clasic', 'brun']);
   assert.deepEqual(s.pass.claimed, { free: [], premium: [] }, '10 XP reached no tier, so nothing can be claimed');
   assert.deepEqual(s.leaderboard.map((e) => e.name), ['script']);
-  assert.deepEqual(s.settings, { muted: false, name: '', startBiome: 4, music: true, hints: 0 });
+  assert.deepEqual(s.settings, { muted: false, name: '', startBiome: 4, music: true, hints: 0, musicVol: 100, sfxVol: 100, vibrate: true, battery: false, admin: false });
   assert.deepEqual([s.stats.runs, s.stats.bestScore], [0, 0]);
   assert.equal(s.extra, undefined);
   assert.deepEqual(sanitizeState(undefined, NOW()), defaultState(NOW()));

@@ -1,3 +1,5 @@
+import { defaultShop, sanitizeShop } from './shop.js';
+import { newWinter, sanitizeWinter } from './winter.js';
 import { sanitizeWallet } from './economy.js';
 import { sanitizeCosmetics, defaultCosmetics } from './cosmetics.js';
 import { sanitizeMissions, defaultMissions } from './missions.js';
@@ -42,11 +44,13 @@ export function defaultState(now = new Date()) {
   return {
     v: SAVE_VERSION,
     wallet: { coins: 0, crowns: 0 },
+    winter: newWinter(),
+    shop: defaultShop(),
     cosmetics: defaultCosmetics(),
     missions: defaultMissions(now),
     pass: defaultPass(now),
     leaderboard: [],
-    settings: { muted: false, name: '', startBiome: 0, music: true, hints: 0 },
+    settings: { muted: false, name: '', startBiome: 0, music: true, hints: 0, musicVol: 100, sfxVol: 100, vibrate: true, battery: false, admin: false },
     stats: { runs: 0, bestScore: 0, totalDistance: 0, totalCoins: 0, revives: 0 },
     sync: { rev: 0, at: 0 },
   };
@@ -81,7 +85,12 @@ export function sanitizeSettings(raw) {
   const name = typeof r.name === 'string' && r.name.trim() ? sanitizeName(r.name) : '';
   // v3: `music` = the separate music switch (on unless switched off), `hints` = how many runs
   // already started with the control hints on screen (they are shown in the first few runs only)
-  return { muted: r.muted === true, name, startBiome: Math.min(4, int(r.startBiome)), music: r.music !== false, hints: Math.min(9, int(r.hints)) };
+  // v3.10: volumes in percent, vibration, battery saver, `admin` = the owner's key was used here
+  const volume = (v) => (typeof v === 'number' ? int(v, 100) : 100);
+  return {
+    muted: r.muted === true, name, startBiome: Math.min(4, int(r.startBiome)), music: r.music !== false, hints: Math.min(9, int(r.hints)),
+    musicVol: volume(r.musicVol), sfxVol: volume(r.sfxVol), vibrate: r.vibrate !== false, battery: r.battery === true, admin: r.admin === true,
+  };
 }
 
 export function sanitizeStats(raw) {
@@ -95,6 +104,8 @@ export function sanitizeState(raw, now = new Date()) {
   return {
     v: SAVE_VERSION,
     wallet: sanitizeWallet(r.wallet),
+    winter: sanitizeWinter(r.winter),
+    shop: sanitizeShop(r.shop),
     cosmetics: sanitizeCosmetics(r.cosmetics),
     missions: sanitizeMissions(r.missions, now),
     pass: sanitizePass(r.pass, now),
@@ -177,6 +188,16 @@ export function probeStorage() {
   } catch {
     return null;
   }
+}
+
+/** Storage of a separate edition: same device, own keys, so it never touches the real progress. */
+export function separateStorage(prefix) {
+  const ls = probeStorage();
+  return ls && {
+    getItem: (k) => ls.getItem(prefix + k),
+    setItem: (k, v) => ls.setItem(prefix + k, v),
+    removeItem: (k) => ls.removeItem(prefix + k),
+  };
 }
 
 /**

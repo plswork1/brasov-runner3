@@ -18,3 +18,9 @@ import './lane.test.js'; // [v3:feel]
 import './scoreboard.test.js';
 import './opening.test.js';
 import './login.test.js';
+
+import './winter.test.js';
+import './polar.test.js';
+import './winter-controls.test.js';
+import './testAccount.test.js';
+import './admin.test.js';

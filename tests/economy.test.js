@@ -47,8 +47,8 @@ test('formatCost: Romanian wording', () => {
   assert.equal(formatCost(null), 'gratuit');
 });
 
-test('catalog: 16 character skins, 3 bear skins, unique ids, a free default per kind, sane prices', () => {
-  assert.equal(COSMETICS.boy.length, 16);
+test('catalog: 18 character skins, 3 bear skins, unique ids, a free default per kind, sane prices', () => {
+  assert.equal(COSMETICS.boy.length, 18);
   assert.equal(COSMETICS.bear.length, 3);
   for (const kind of KINDS) {
     const ids = COSMETICS[kind].map((i) => i.id);
@@ -56,7 +56,12 @@ test('catalog: 16 character skins, 3 bear skins, unique ids, a free default per 
     assert.equal(findItem(kind, DEFAULTS[kind]).price, null, `${kind} default is free`);
     for (const it of COSMETICS[kind]) {
       assert.ok(it.name && it.desc !== undefined);
-      if (it.price) {
+      if (it.event) {
+        const c = defaultCosmetics(), rich = {coins:500000,crowns:500};
+        assert.equal(owns(c,kind,it.id), false);
+        assert.deepEqual(buy(c,rich,kind,it.id), {ok:false,reason:'event'});
+        assert.deepEqual(rich,{coins:500000,crowns:500});
+      } else if (it.price) {
         const keys = Object.keys(it.price);
         assert.ok(keys.length === 1 && CURRENCIES.includes(keys[0]) && Number.isInteger(it.price[keys[0]]) && it.price[keys[0]] > 0, `${kind}/${it.id} price`);
       } else assert.ok(owns(defaultCosmetics(), kind, it.id), 'free items are available from the start');

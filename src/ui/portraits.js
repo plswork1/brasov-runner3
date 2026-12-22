@@ -30,6 +30,45 @@ function beanie(color, pom) {
     path('M17 40 Q50 32 83 40 V43 Q50 36 17 43Z', '#22194140');
 }
 
+function santaPortrait() {
+  const shade = '#cfdef2';
+  return shoulders(red,white) +
+    path('M22 33 Q8 45 15 54 Q3 69 21 78 Q23 91 37 91 Q50 103 63 91 Q78 91 80 78 Q96 68 85 54 Q90 38 77 31Z',shade,3) +
+    oval(50,50,31,25,'#ffbe91',2) +
+    path('M18 56 Q24 66 36 61 Q48 57 64 61 Q75 65 82 55 Q91 72 75 78 Q75 88 61 88 Q51 97 39 88 Q26 88 25 78 Q12 76 18 56Z',white) +
+    pair(s => oval(50+s*21,57,6,3.8,'#ff856d') +
+      oval(50+s*12,49,5.1,6.6,ink) + oval(51+s*12,47,1.9,2,white) +
+      path(`M${50+s*5} 42 q${s*5} -11 ${s*16} -3 q${-s*8} 0 ${-s*12} 5Z`,white,1.3)) +
+    oval(50,68,9,9,ink) + oval(50,73,6,2.7,'#ff7285') +
+    path('M50 59 C32 53 34 66 23 62 Q28 78 50 67 Q72 78 77 62 C66 66 67 53 50 59Z',white,2) +
+    oval(50,58,8,6,'#ff8b67',1.8) + oval(52,56,3,1.5,'#ffccaf') +
+    path('M19 32 C23 6 46 0 64 7 Q87 12 88 32 L71 24 L76 32Z',red,3) +
+    path('M28 25 Q36 9 57 10 Q37 16 37 25Z','#ff8383') +
+    path('M18 27 Q44 18 79 26 Q87 34 78 38 Q48 31 18 39 Q10 34 18 27Z',white,2.6) +
+    oval(87,34,10,10,white,2.5);
+}
+
+function greenPortrait() {
+  const fur = '#9bda2c', deep = '#639c1e';
+  return shoulders('#79bb23',red) +
+    path('M30 82 Q27 94 6 91 L8 98 Q30 104 39 89Z',red,2.5) +
+    path('M23 45 Q24 25 43 21 L36 9 L48 15 L51 3 L57 17 L66 10 L60 22 Q76 27 77 44 ' +
+      'L91 40 L87 49 L94 49 Q91 65 75 71 L78 74 Q50 94 22 74 L25 71 Q8 65 6 49 L13 50 L10 40Z',deep,3) +
+    path('M27 48 Q26 27 48 23 L44 17 L51 21 L52 12 L55 22 Q72 28 73 47 Q81 51 86 47 ' +
+      'Q86 61 69 70 Q51 85 30 69 Q13 62 13 48 Q20 52 27 48Z',fur) +
+    path('M37 33 Q41 26 55 27 L47 31Z','#c6f460') +
+    pair(s => {
+      const x = 50+s*12;
+      return path(`M${50+s*2} 48 q${s*7} -9 ${s*20} -10 q${s} 19 ${-s*20} 10Z`,'#ffef9e',1.8) +
+        oval(x-s*2,46,4.7,5.7,'#ff9b27',1) + oval(x-s*2,46,3,4,ink) +
+        oval(x-s*2+1,44,1.1,1.3,white);
+    }) +
+    path('M50 46 Q42 39 28 40 L23 33 L30 35 L28 31 Q42 33 50 46 M51 46 Q58 31 72 30 L69 34 L77 31 L71 38 Q59 39 51 46',ink,1) +
+    path('M44 52 Q50 48 56 52 Q51 59 44 52Z','#40551e',1.6) +
+    path('M23 56 Q53 80 78 52 M20 58 Q22 54 28 55 M72 51 Q78 49 81 54','none',2.7) +
+    path('M40 69 Q53 75 62 67 Q53 79 40 69',deep);
+}
+
 const outfits = {
   clasic: [red, gold, () => beanie('#21acec', white) +
     path('M43 32 H57 V39 H43Z', white, 1.5) + path('M44 38 L48 33 L51 36 L53 34 L56 38Z', '#1359b6')],
@@ -125,13 +164,15 @@ function bear(id) {
 
 export function portrait(id) {
   const isBear = ['brun', 'racadau', 'craciun'].includes(id);
-  if (!isBear && !Object.hasOwn(outfits, id)) return null;
+  const polar = id === 'santa' ? santaPortrait : id === 'bradut' ? greenPortrait : null;
+  if (!polar && !isBear && !Object.hasOwn(outfits, id)) return null;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 100 100');
   svg.setAttribute('width', '100%');
   svg.setAttribute('height', '100%');
   svg.setAttribute('aria-hidden', 'true');
   // Only local drawing commands from the fixed catalog enter this markup.
-  svg.innerHTML = `<g stroke="${ink}" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-4 50 52)">${isBear ? bear(id) : boy(outfits[id])}</g>`;
+  const artwork = polar ? polar() : isBear ? bear(id) : boy(outfits[id]);
+  svg.innerHTML = `<g stroke="${ink}" stroke-linecap="round" stroke-linejoin="round" transform="rotate(-4 50 52)">${artwork}</g>`;
   return svg;
 }

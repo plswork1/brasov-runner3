@@ -122,6 +122,7 @@ export class UI {
     click('btn-missions', () => this.h.onOpen?.('missions'));
     click('btn-pass', () => this.h.onOpen?.('pass'));
     click('side-pass', () => this.h.onOpen?.('pass'));
+    click('btn-shop', () => this.h.onOpen?.('shop'));
     click('btn-wardrobe', () => this.h.onOpen?.('wardrobe'));
     $('name-form').addEventListener('submit', (e) => {
       e.preventDefault();

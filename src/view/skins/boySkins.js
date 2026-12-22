@@ -42,8 +42,10 @@ const add = (anchor, list, ...objs) => {
   }
 };
 
+import { POLAR_SKINS } from './polar.js';
 export const BOY_SKINS = Object.freeze({
   ...CREW_SKINS,
+  ...POLAR_SKINS,
   // ---- the original look -----------------------------------------------------------------------
   clasic: {
     id: 'clasic',

@@ -1,3 +1,4 @@
+import { TARGET as POLAR_TARGET } from '../logic/winter.js';
 import { activeOutfit, routeSkin, RUNNERS, wearerOf, isCostume } from '../logic/crew.js';
 import { portrait } from './portraits.js';
 import { CFG } from '../config.js';
@@ -6,6 +7,9 @@ import { canAfford, formatCost } from '../logic/economy.js';
 import * as Missions from '../logic/missions.js';
 import * as Pass from '../logic/battlepass.js';
 import './pass.css';
+import './shop.css';
+import { DAILY_GIFT } from '../logic/shop.js';
+import { showcase, demoNote } from './showcase.js';
 import { daysUntilNextWeek } from '../logic/dates.js';
 import { h, onTap, pct } from './dom.js';
 
@@ -33,6 +37,7 @@ const BEAR_MODES = [
   ['unicycle', 'Monociclu', 2],
   ['hydro', 'Hidro-monociclu', 4],
 ];
+const SCREENS = ['missions', 'pass', 'wardrobe', 'shop'];
 const KIND_ICON = { boy: '🧥', bear: '🐻', trail: '✨', emoji: '😀' };
 const ITEM_PREFIX = { boy: 'Skin', bear: 'Skin de urs', trail: 'Trail', emoji: 'Emoji' };
 
@@ -88,6 +93,12 @@ export class MetaScreens {
       missions: $('screen-missions'),
       pass: $('screen-pass'),
       wardrobe: $('screen-wardrobe'),
+      shop: $('screen-shop'),
+      shopWindow: $('shop-window'),
+      shopGift: $('btn-shop-gift'),
+      shopGiftText: $('shop-gift-text'),
+      shopList: $('shop-list'),
+      badgeShop: $('badge-shop'),
       missionTabs: $('mission-tabs'),
       missionNote: $('missions-note'),
       missionList: $('missions-list'),
@@ -117,7 +128,7 @@ export class MetaScreens {
       sidePassFill: $('side-pass-fill'),
       sideMissions: $('side-missions'),
     };
-    this.open = null; // 'missions' | 'pass' | 'wardrobe' | null
+    this.open = null; // 'missions' | 'pass' | 'wardrobe' | 'shop' | null
     this.scope = 'daily';
     this.kind = 'boy';
     this.selected = null; // item id selected in the wardrobe
@@ -141,6 +152,16 @@ export class MetaScreens {
         cell.classList.add('pop');
       }
     });
+    this.el.shopWindow.innerHTML = showcase('runner');
+    for (const b of this.el.shopWindow.querySelectorAll('[data-pack]')) onTap(b, () => {
+      this.sfx?.tap?.();
+      demoNote(this.el.shop);
+    });
+    onTap(this.el.shopGift, () => this.claim(() => this.meta.claimShopGift()));
+    onTap($('btn-shop-winter'), () => {
+      this.close();
+      this.game()?.winter?.enter();
+    });
     onTap(this.el.wardAction, () => this.wardrobeAction());
 
     // tabs
@@ -158,13 +179,14 @@ export class MetaScreens {
   // ---- open / close ------------------------------------------------------------------------------
 
   show(name) {
-    if (!['missions', 'pass', 'wardrobe'].includes(name)) return;
+    if (!SCREENS.includes(name)) return;
     this.meta.sync();
     this.hideScreens();
     this.open = name;
     this.el.start.hidden = true;
     this.el[name].hidden = false;
     if (name === 'missions') this.renderMissions();
+    else if (name === 'shop') this.renderShop();
     else if (name === 'pass') {
       this.renderPass();
       // bring the first reward that can be claimed (or the current tier) into view
@@ -185,7 +207,8 @@ export class MetaScreens {
   }
 
   hideScreens() {
-    for (const k of ['missions', 'pass', 'wardrobe']) this.el[k].hidden = true;
+    for (const k of SCREENS) this.el[k].hidden = true;
+    this.el.shop.querySelector('.ad-note-box')?.remove();
     if (this.open === 'wardrobe') this.leaveWardrobe();
     this.open = null;
   }
@@ -209,6 +232,7 @@ export class MetaScreens {
     if (this.open === 'missions') this.renderMissions();
     else if (this.open === 'pass') this.renderPass();
     else if (this.open === 'wardrobe') this.renderWardrobe();
+    else if (this.open === 'shop') this.renderShop();
   }
 
   // ---- menu: wallet, badges, side panel -----------------------------------------------------------
@@ -234,6 +258,7 @@ export class MetaScreens {
     for (const [el, n] of [
       [this.el.badgeMissions, b.missions],
       [this.el.badgePass, b.pass],
+      [this.el.badgeShop, b.shop],
     ]) {
       el.hidden = n <= 0;
       el.textContent = String(n);
@@ -434,6 +459,50 @@ export class MetaScreens {
     this.refresh();
   }
 
+  // ---- shop -------------------------------------------------------------------------------------
+
+  /** Everything still for sale, paid with the coins and crowns from the runs. */
+  renderShop() {
+    const { cosmetics, wallet } = this.meta;
+    const ready = this.meta.shopGift;
+    this.el.shopGift.disabled = !ready;
+    this.el.shopGift.textContent = ready ? 'Ia cadoul' : 'Luat ✓';
+    this.el.shopGiftText.textContent = ready ? `${DAILY_GIFT.coins} bănuți, gratuit în fiecare zi` : 'Mâine te așteaptă altul';
+    const list = this.el.shopList;
+    list.replaceChildren();
+    for (const kind of KINDS) {
+      for (const it of COSMETICS[kind]) {
+        if (!it.price || owns(cosmetics, kind, it.id)) continue;
+        const ok = canAfford(wallet, it.price);
+        const buy = onTap(h('button', { class: `btn small ${ok ? 'gold' : 'ghost'}`, text: formatCost(it.price).replace(/Coroan[eă]/, '👑'), attrs: { type: 'button', 'data-buy': it.id } }), () => this.shopBuy(kind, it));
+        list.appendChild(h('div', { class: 'shop-item' }, [
+          kind === 'boy' || kind === 'bear'
+            ? h('span', { class: 'bust', attrs: { 'aria-hidden': 'true' } }, [portrait(routeSkin(it.id, 0))])
+            : h('span', { class: 'card-ico', text: it.glyph || KIND_ICON[kind] }),
+          h('span', { class: 'shop-name' }, [h('small', { text: KIND_NAMES[kind] }), h('b', { text: it.name })]),
+          buy,
+        ]));
+      }
+    }
+    if (!list.children.length) list.appendChild(h('p', { class: 'sub-note', text: 'Ai cumpărat tot. Colecția ta e completă!' }));
+  }
+
+  shopBuy(kind, it) {
+    const res = this.meta.buy(kind, it.id);
+    if (res.ok) {
+      this.sfx?.claim?.();
+      this.ui.toast(`Ai cumpărat: ${it.name}. Îl găsești în garderobă.`, 'good');
+    } else {
+      this.sfx?.deny?.();
+      if (res.reason === 'funds') this.ui.toast(`Îți mai trebuie: ${formatCost({
+        coins: Math.max(0, (it.price.coins || 0) - this.meta.wallet.coins),
+        crowns: Math.max(0, (it.price.crowns || 0) - this.meta.wallet.crowns),
+      })}. Joacă o cursă și revino!`, 'warn');
+    }
+    this.refreshWallet();
+    this.renderShop();
+  }
+
   // ---- wardrobe ---------------------------------------------------------------------------------
 
   showKind(kind) {
@@ -485,7 +554,7 @@ export class MetaScreens {
     for (const it of kind === 'boy' ? [auto, ...COSMETICS[kind]] : COSMETICS[kind]) {
       const own = it === auto || owns(cos, kind, it.id);
       const equipped = current === it.id && (!costume || this.wearer === wearerOf(cos));
-      const tag = equipped ? 'Echipat' : own ? 'Al tău' : formatCost(it.price).replace('Coroane', '👑').replace('Coroană', '👑');
+      const tag = equipped ? 'Echipat' : own ? 'Al tău' : it.event ? 'Expediția polară' : formatCost(it.price).replace('Coroane', '👑').replace('Coroană', '👑');
       list.appendChild(
         onTap(
           h('button', { class: `card${this.selected === it.id ? ' on' : ''}${own ? ' own' : ''}${equipped ? ' equipped' : ''}`, attrs: { type: 'button', 'data-item': it.id } }, [
@@ -511,7 +580,7 @@ export class MetaScreens {
     const own = it === auto || owns(cos, kind, it.id);
     const equipped = current === it.id && (!costume || this.wearer === wearerOf(cos));
     this.el.wardName.textContent = costume ? it.name + ' / ' + (RUNNERS.find(p => p.id === this.wearer)?.name.split(' ')[0] ?? 'Pe traseu') : it.name;
-    this.el.wardDesc.textContent = it.desc;
+    this.el.wardDesc.textContent = it.event && own ? 'Costum permanent câștigat în Expediția polară.' : it.desc;
     const btn = this.el.wardAction;
     if (equipped) {
       btn.textContent = 'Echipat ✓';
@@ -520,6 +589,12 @@ export class MetaScreens {
       btn.textContent = 'Echipează';
       btn.disabled = false;
     } else {
+      if (it.event) {
+        this.el.wardDesc.textContent = `Gratuit pe sanie. Pentru curse ai alocat ${this.meta.winter.wheels[it.id]} din ${POLAR_TARGET} de globuri.`;
+        btn.textContent = this.meta.winter.open ? 'Vezi costumul în eveniment' : 'Vezi evenimentul';
+        btn.disabled = false;
+        return;
+      }
       const ok = canAfford(this.meta.wallet, it.price);
       btn.textContent = ok ? `Cumpără · ${formatCost(it.price)}` : `Costă ${formatCost(it.price)}`;
       btn.disabled = !ok;
@@ -531,6 +606,11 @@ export class MetaScreens {
     const id = this.selected;
     if (!id) return;
     if (id !== 'auto' && !owns(this.meta.cosmetics, kind, id)) {
+      if (findItem(kind, id)?.event) {
+        this.close();
+        this.game()?.winter?.enter(id);
+        return;
+      }
       const res = this.meta.buy(kind, id);
       if (!res.ok) {
         this.sfx?.deny?.();

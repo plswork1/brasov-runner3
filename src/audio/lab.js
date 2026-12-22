@@ -49,6 +49,7 @@ export function analyze(buf) {
 /** Effect cases: [label, method, args]. */
 export const EFFECT_CASES = [
   ['coin(1)', 'coin', [1]], ['coin(5)', 'coin', [5]], ['coin(12)', 'coin', [12]], ['coin(40)', 'coin', [40]],
+  ['flake(3)', 'flake', [3]], ['boost', 'boost', []], ['bump', 'bump', []],
   ['nearMiss(1)', 'nearMiss', [1]], ['nearMiss(5)', 'nearMiss', [5]],
   ['combo(10)', 'combo', [10]], ['combo(50)', 'combo', [50]],
   ['powerUp(magnet)', 'powerUp', ['magnet']], ['powerUp(board)', 'powerUp', ['board']], ['powerUp(jetpack)', 'powerUp', ['jetpack']],

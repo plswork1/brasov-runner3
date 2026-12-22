@@ -1,13 +1,18 @@
 import './style.css';
 import './ui/alpine.css';
+import './ui/winter.css';
+import { WinterEvent } from './ui/winter.js';
 import { Game } from './game.js';
 import { UI } from './ui.js';
 import { MetaScreens, grantedText } from './ui/metaScreens.js';
+import './ui/glow.css';
+import { SettingsScreen } from './ui/settings.js';
+import { addTestPanel, testRunner } from './ui/testPanel.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { createLeaderboard } from './logic/leaderboard.js';
 import { Scoreboard, boardName } from './cloud/scoreboard.js';
-import { createSaveStore, SAVE_KEY } from './logic/save.js';
+import { createSaveStore, separateStorage, SAVE_KEY } from './logic/save.js';
 import { Meta } from './logic/meta.js';
 import { MockAdProvider } from './ads/adProvider.js';
 import { setupPwa, isIosBrowser } from './pwa.js';
@@ -18,13 +23,18 @@ import { FIREBASE_CONFIG, loginProviders } from './cloud/config.js';
 const canvas = document.getElementById('game-canvas');
 
 // One persistence module for everything (wallet, missions, pass, cosmetics, leaderboard, settings).
-const store = createSaveStore();
+// The demo does not open a real profile, touch local progress or connect to a cloud account.
+const winterDemo = typeof __POLAR_DEMO__ !== 'undefined' && __POLAR_DEMO__;
+// Test edition: everything unlocked, own save keys, no sign-in and no shared leaderboard.
+const testEdition = typeof __TEST_EDITION__ !== 'undefined' && __TEST_EDITION__;
+const store = createSaveStore(winterDemo ? { storage:null } : testEdition ? { storage:separateStorage('test.') } : {});
 const meta = new Meta({ store });
 const sfx = new Sfx({ muted: meta.settings.muted, onMutedChange: (m) => meta.setSetting('muted', m), musicOn: meta.settings.music });
 const leaderboard = createLeaderboard(store.leaderboardStorage());
 
 let game = null;
 let screens = null;
+let settings = null;
 let account = null; // sign-in + cloud save (null until it is set up; the game is playable before that)
 let accountUI = null;
 let scoreboard = null; // the shared leaderboard (v3.1)
@@ -62,10 +72,12 @@ const ui = new UI({
   },
   onHideAll: () => {
     screens?.closeSilently();
+    settings?.closeSilently();
     accountUI?.closeSilently();
   },
   onMenuShown: () => {
     screens?.refreshMenu();
+    game?.winter?.refresh();
     showSaveWarning();
     offerUpdate();
     account?.resume(); // an account change that arrived during the run is applied now
@@ -101,7 +113,9 @@ function showFatal(message) {
 function showSaveWarning() {
   const st = store.status;
   const el = ui.el.saveWarning;
-  if (st.mode === 'memory') el.textContent = 'Stocarea este blocată pe acest dispozitiv: progresul se păstrează doar până închizi jocul.';
+  if (winterDemo) el.textContent = 'Demo de Crăciun · Progres temporar, doar în această filă.';
+  else if (testEdition) el.textContent = 'Ediție de test: totul e deblocat, separat de progresul tău real.';
+  else if (st.mode === 'memory') el.textContent = 'Stocarea este blocată pe acest dispozitiv: progresul se păstrează doar până închizi jocul.';
   else if (!st.writeOk) el.textContent = 'Nu am putut salva progresul (spațiu de stocare plin?). Jocul merge mai departe din memorie.';
   else el.textContent = '';
   el.hidden = !el.textContent;
@@ -119,6 +133,16 @@ function syncMeta() {
   screens?.refresh();
 }
 
+/** Sound volumes, vibration and battery saver follow the saved settings. */
+function applySettings() {
+  const s = meta.settings;
+  sfx.setVolume('music', s.musicVol / 100);
+  sfx.setVolume('sfx', s.sfxVol / 100);
+  if (!game) return;
+  game.hapticsOff = !s.vibrate;
+  game.setSaver(s.battery);
+}
+
 /** The save slot changed (signed in / out, a newer copy came from the account): show that progress. */
 function applyProfile() {
   meta.sync();
@@ -126,6 +150,7 @@ function applyProfile() {
   ui.setMuted(sfx.muted);
   sfx.setMusic?.(meta.settings.music);
   ui.setMusic?.(meta.settings.music);
+  applySettings();
   if (!game) return;
   game.setStartBiome(meta.settings.startBiome);
   ui.markLevel(game.startBiome);
@@ -252,6 +277,11 @@ try {
 
 if (game) {
   screens = new MetaScreens({ meta, ui, game: () => game, sfx });
+  game.winter = new WinterEvent(game, ui, meta, sfx);
+  settings = new SettingsScreen({
+    meta, ui, sfx, apply: applySettings, onAccount: () => accountUI?.show(), runTest: testRunner({ ui, store, meta, game }),
+  });
+  applySettings();
   new Input(canvas, game.actions);
 
   // Browsers only allow audio after a user gesture: unlock on the first one.
@@ -340,5 +370,14 @@ if (game) {
     window.__screens = screens;
     window.__ads = ads;
   }
-  setupAccount();
+  if (winterDemo) {
+    document.title = 'Brașov Runner · Demo de Crăciun';
+    meta.bank({ coins:50000, crowns:50 });
+    meta.winterAction({ type:'open' });
+    game.winter.demo = true;
+    game.winter.enter();
+  } else if (testEdition) {
+    document.title = 'Brașov Runner · Ediție de test';
+    addTestPanel({ ui, store, meta, game });
+  } else setupAccount();
 }

@@ -5,8 +5,7 @@ import { canAfford, spend } from './economy.js';
  * Cosmetics (pure logic): the catalog of skins, trails and emoji, what the player owns and what is
  * equipped. Everything here is ONLY cosmetic: no item changes the hitbox, the speed or the rules.
  *
- * Every item has a shop price (coins or crowns), also the ones the battle pass gives away, so
- * nothing is "gone forever" when a season ends (no fear-of-missing-out pressure).
+ * The two polar runner outfits are permanent rewards, separate from free sleigh pilot selection.
  *
  * The 3D side of the skins lives in `src/view/skins/` (same ids).
  */
@@ -17,6 +16,8 @@ export const COSMETICS = Object.freeze({
   boy: [
     { id: 'clasic', name: 'Clasic', desc: 'Geaca roșie și fularul galben de la prima cursă.', price: null },
     ...CREW,
+    { id: 'santa', name: 'Moș Crăciun', desc: 'Costum din Expediția polară.', event: true },
+    { id: 'bradut', name: 'Grinch', desc: 'Costum din Expediția polară.', event: true },
     { id: 'schior', name: 'Schior din Poiana', desc: 'Combinezon de concurs, cască și dorsal cu numărul 7.', price: { coins: 1500 } },
     { id: 'salvamont', name: 'Salvamontist', desc: 'Echipament Salvamont: cruce albă, rucsac și frontală.', price: { crowns: 30 } },
     { id: 'junii', name: 'Junele Brașovului', desc: 'Costum de sărbătoare al Junilor din Șchei, cu căciulă și brâu tricolor.', price: { crowns: 45 } },
@@ -119,6 +120,7 @@ export function buy(cos, wallet, kind, id) {
   const item = findItem(kind, id);
   if (!item) return { ok: false, reason: 'unknown' };
   if (owns(cos, kind, id)) return { ok: false, reason: 'owned' };
+  if (item.event) return { ok:false, reason:'event' };
   if (item.price && !canAfford(wallet, item.price)) return { ok: false, reason: 'funds' };
   if (item.price && !spend(wallet, item.price)) return { ok: false, reason: 'funds' };
   cos.owned[kind].push(id);

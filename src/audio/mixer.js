@@ -25,9 +25,9 @@ function reverbImpulse(ctx, secs = 1.3) {
 }
 
 export const MASTER_GAIN = 0.9;
-// Balance (measured with scripts/audio_check.py): effects clearly in front, music about 9 dB below their peaks.
-export const SFX_GAIN = 2.2;
-export const MUSIC_GAIN = 0.3;
+// Balance (measured with scripts/audio_check.py): soft effects just in front of the music (3.9).
+export const SFX_GAIN = 1.7;
+export const MUSIC_GAIN = 0.36;
 
 export function createMixer(ctx, { dynamics = true, reverb = true } = {}) {
   const master = ctx.createGain();
@@ -75,5 +75,5 @@ export function createMixer(ctx, { dynamics = true, reverb = true } = {}) {
   } else {
     master.connect(ctx.destination);
   }
-  return { master, sfx, musicIn, musicFilter, musicBus, comp, limiter };
+  return { musicVolume: 1, master, sfx, musicIn, musicFilter, musicBus, comp, limiter };
 }

@@ -89,7 +89,7 @@ v2 added a meta game on top of the v1 runner: two more power-ups, a second (prem
 - Lane change is a critically damped spring (`CFG.lane`), tested in `tests/lane.test.js`: within 0.3 of the lane in <= `CFG.gen.laneTime`, one smooth speed hump, no visible overshoot. The owner found the snappy v3.0 version (overshoot, camera wobble) abrupt; v3.2 softened it (~0.15 s). Never slower than `gen.laneTime`: the generator's "always a way" guarantee assumes it.
 - v3.2: "La limită!" (near misses), coin streaks and the extra coin-pickup effect (ring, flash, pink/purple sparkles) were REMOVED at the owner's request. Score = distance + coins. Do not bring them back. (The `nearMiss` / `combo` sound recipes, `ui.popup` / `ui.setCombo` and the `#combo` element are unused leftovers.)
 - Hit stop (`CFG.feel.hitStop`) freezes the real-time loop only (`Game.frame`); `stepSim` is not affected.
-- Sound: `src/audio/` (`synth.js` recipes, `music.js` generative music per level, `mixer.js` buses + limiter, `lab.js` offline analysis under `?debug`). Nobody can listen in CI: `python3 scripts/audio_check.py` renders every effect and every level's music offline and checks peak / RMS / NaN / clipping / voice leaks. Music has its own switch (`settings.music`), separate from `settings.muted`.
+- Sound: `src/audio/` (`synth.js` recipes, `music.js` one written song per level, `mixer.js` buses + limiter, `lab.js` offline analysis under `?debug`). Nobody can listen in CI: `python3 scripts/audio_check.py` renders every effect and every level's music offline and checks peak / RMS / NaN / clipping / voice leaks. Music has its own switch (`settings.music`), separate from `settings.muted`.
 - UI additions: `ui.popup`, `ui.setCombo`, `ui.showHints` / `hideHints`, `ui.setMusic`; all DOM writes only when a value changes (they are called every frame).
 - `scripts/shot.py` takes screenshots of any level / action as frame bursts with the game stepped deterministically; use it to LOOK at visual changes. It and the browser tests share a lock (one software-rendered browser at a time). `BR_PORT` selects the preview port.
 
@@ -105,3 +105,25 @@ v2 added a meta game on top of the v1 runner: two more power-ups, a second (prem
 - Camera on a lane change: it only glides sideways after the boy (`CameraRig.sx`, critically damped). No lead, no banking, no change of view direction: the owner found every version of those shaky. Do not add them back.
 - Every standing/riding level has a jump trick: skateboard kickflip (`flipA`), snowboard 360 with a grab (`spinA`, the whole root turns; two turns on a super jump) and bike barspin (`barA` turns `bikeSteer`, the handlebar + fork + front wheel; a backflip was tried and the owner found it too much). The angle reaches a whole turn before the landing and is finished quickly if he lands early.
 - v3.3.2: on Lacul Noua the buoy lines run between the lanes AND on both outer edges (`edge` in `noua.js`), so all three lanes are marked.
+
+## Rules added in v3.8 (polar event, owner feedback)
+- The polar camera is ALWAYS behind the sleigh. There is no side view and no camera button: the owner does not want the option.
+- Upgrades (`PARTS`, `PRICES`, `GEM_PRICES`, `FLAKE_VALUE` in `logic/winter.js`) are permanent, 10 ranks each, last rank 300,000 flakes. `tierOf(rank)` picks the look of the slingshot (`FORK_LOOKS`) and the sleigh (`SLED_LOOKS`) in `view/polarModels.js`.
+- Entry is paid only from the normal wallet (50,000 coins + 50 crowns) and shows the runner's own coin and crown art.
+- Phones never render below 1.5x pixel ratio. If even the lowest quality does not raise the frame rate (30 fps cap of Low Power Mode), `trackFps` goes back to the sharper level.
+
+## Rules added in v3.9 (speed, scenery, sound, stores)
+- The polar track is 2 x `HALF` wide and the sleigh steers (`Flight.steer` for keys, `Flight.aim` for touch). A sideways swipe only steers; holding still for 0.11 s lifts. Headwind (`stamina`) grows with time so no run is endless; tested with an autopilot.
+- The first launch ever must pay for an upgrade (`FIRST_FLAKES`). Keep it when prices change.
+- `view/polarPass.js`: BOTH banks need scenery (the owner reported an empty left side). Each entry of `ZONES` dresses the left (-1) and the right (1) bank; `zoneAt` picks the zone. Sky and haze colors are `SKIES` / `HAZE` in `polarScene.js`.
+- `winter.map` marks the length of the routes in a save; older saves are scaled in `sanitizeWinter`. Change `MAP` and the scaling together with `courseLength`.
+- Stores: `SHOWCASE` (`logic/shop.js`, drawn by `ui/showcase.js`) shows packs with prices in lei because the owner wants an advert look, but they are DISPLAY ONLY. Never add a payment, a form or a link behind them; keep the "Vitrină demonstrativă" line and `demoNote`. Real purchases use in-game currency only. No countdowns.
+- Sound: the owner found the old effects annoying. Effects are soft (sine / triangle, rounded attack, nothing bright), frequent ones are quiet and rate limited. Songs in `audio/music.js` are written tunes (`A`, `B`, 8 chords), not random notes; every bar must add up to 8 eighths.
+- `ui/glow.css` is the last style layer of the main game, `ui/shop.css` serves both stores.
+- Test edition: with every release also build `npm run test-edition` (`Brasov-Runner-TEST.html`) and send it to the owner, who wants an account with everything unlocked for testing. `logic/testAccount.js` must unlock every new thing. It uses its own save keys and never signs in or sends scores.
+
+## Rules added in v3.10 (settings, admin key, publishing)
+- `ui/settings.js` + `#screen-settings`: every setting is a field of `state.settings` with a sanitizer; `applySettings` in `main.js` hands them to the sound and the game. The screen also opens from the pause screen, where the account and the admin part stay hidden.
+- Admin key: `logic/admin.js` holds only a slow hash. NEVER write the user name or the password in code, tests, docs or commits: the repository is public. It unlocks the current profile (`TEST_ACTIONS.all`) and sets `settings.admin`; signed in, the cloud save carries it to every device.
+- Battery saver = 30 fps plus the lowest quality step (`Game.setSaver`).
+- Published at https://plswork1.github.io/brasov-runner3/ : a push to `main` of `plswork1/brasov-runner3` runs the tests and deploys `dist`. Never publish `Brasov-Runner*.html` (the test edition is unlocked).

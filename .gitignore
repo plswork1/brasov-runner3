@@ -8,3 +8,6 @@ android
 ios
 *.apk
 __pycache__
+
+# Ediții locale într-un singur fișier (cea de test are totul deblocat)
+Brasov-Runner*.html

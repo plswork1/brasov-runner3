@@ -1,3 +1,42 @@
+# Brașov Runner 3.10.0 · Expediția polară
+
+**Joacă online:** https://plswork1.github.io/brasov-runner3/
+
+**Nou în 3.10.0:** ecran de **Setări** (din meniu și din pauză) cu volum separat pentru muzică și efecte, vibrații, economisire baterie, comenzi, cont și contact. Conectarea se face cu Google, cu e-mail sau ca invitat.
+
+**Nou în 3.9.0:** pista polară e mai lată, are peisaj pe ambele maluri și cinci zone care se schimbă la fiecare 2,5 km. Sania virează stânga-dreapta, pleacă la circa 180 km/h și trece de 440 km/h cu piesele maxime. Au apărut rampe, cadouri, combo ×2 și ×3 și lansarea perfectă. Prima lansare plătește mereu cel puțin un upgrade. Muzica este înlocuită complet, sunetele sunt mai moi, iar interfața este refăcută. Jocul și evenimentul au fiecare un magazin.
+
+**Jocul complet** se deschide din `Brasov-Runner.html` în Chrome, Edge, Firefox sau Safari cu WebGL 2 și suport pentru import maps. Pentru progres local alege „Invitat” și păstrează același browser și același fișier. Salvările locale nu se transferă automat între fișiere sau site-uri. Pentru telefon, servește jocul prin HTTPS.
+
+**Demo de Crăciun** pornește direct pe sanie. Deschide `Brasov-Runner-Demo-Craciun.html` pentru o sesiune separată, fără autentificare. Demo-ul ține progresul în memorie și îl pierde la reîncărcare.
+
+**Ediția de test** (`Brasov-Runner-TEST.html`, făcută cu `npm run test-edition`) este jocul complet cu totul deblocat. Butonul verde **TEST** din meniu pregătește diferite situații. Are salvare proprie, fără cont și fără clasament comun, deci nu atinge progresul real.
+
+## Încearcă ambele costume în mai puțin de un minut
+
+1. În demo, alege Moșul sau Grinch. Poți schimba pilotul gratuit între lansări.
+2. Apasă **Demo · Cum joc?** și apoi **Testează deblocarea**. Scurtătura există doar în demo și te duce la 30 m de sosirea nivelului 30. Fiecare costum are deja 140 din 150 de globuri alocate.
+3. Trage sania în jos și eliberează. Poți și să ții apăsat butonul de lansare sau tasta Space, apoi să eliberezi când bara devine aurie.
+4. După sosire, intră la **Costume Brașov Runner**. Adaugă **+10** la primul costum, treci la celălalt și adaugă **+10**. Alege **Echipează în Brașov Runner** și pornește o cursă. Celălalt costum rămâne disponibil în garderobă cât timp ții demo-ul deschis.
+
+## Cum funcționează jocul complet
+
+- Deblochezi harta din meniul principal cu 50.000 de monede și 50 de coroane, o singură dată pe profil. Moș Crăciun și Grinch sunt amândoi disponibili imediat pe sanie.
+- În timpul zborului glisează stânga-dreapta sau folosește ← → pentru a vira. Ține apăsat sau folosește Space pentru a urca. Eliberează pentru a coborî. La 15 obiecte la rând fulgii valorează ×2, la 45 valorează ×3. Pe zăpadă recuperezi energie. Folosește Esc pentru pauză.
+- Prima lansare este fără reni. La 1, 5, 16 și 32 km cumulați primești câte un ren. Inelele aurii dau energie și viteză. Gheața roșie încetinește sania.
+- **Magazinul de iarnă** are un cadou zilnic, boostere, dâre de lumină și schimburi, toate pe fulgi, diamante sau bănuți din joc.
+- Fulgii și diamantele se folosesc în atelier. Piesele, renii și resursele rămân la toate nivelurile. După aterizare, următoarea lansare pornește de unde te-ai oprit.
+- La 25%, 50% și 75% din traseu câștigi câte 2 globuri. La sosire primești încă 4. Fiecare prag acordă recompensa o singură dată pe nivel.
+- Adaugi câte 1 sau 10 globuri la costumul ales. La 150 de globuri alocate, costumul se deblochează permanent pentru acel profil în modul endless runner. Sunt necesare 15 niveluri complete dacă aloci toate globurile aceluiași costum. Alegerea pilotului pe sanie rămâne independentă.
+
+## Dezvoltare
+
+Rulează `npm ci`, apoi `npm run dev`. Testele pornesc cu `npm test`. Verificările pentru eveniment se află în `tests/winter.test.js`, `tests/polar.test.js` și `tests/winter-controls.test.js`. Ultimul fișier verifică logica interfeței și scena cu un DOM și un renderer simulate.
+
+`npm run portable` produce ediția completă, iar `npm run demo` produce ediția demonstrativă. Aceste comenzi folosesc Vite. Copiile HTML din arhivă sunt împachetate cu module încorporate printr-o hartă de importuri. Fișierul `docs/index.html` include aceeași ediție completă. Pentru a publica o aplicație PWA cu service worker, rulează `npm run build` și folosește rezultatul din `dist/`.
+
+## Istoricul proiectului
+
 ## Brașov Runner 3.6.0
 
 Pentru telefon, servește conținutul din docs/ prin HTTPS. În Firebase Authentication, activează Google și Email/Password și adaugă domeniul public al jocului la Authorized domains. Pentru GitHub Pages al acestui proiect domeniul este plswork1.github.io. Verifică și domeniul linkurilor de resetare a parolei. Nu introduce chei private în codul web.
@@ -36,7 +75,7 @@ Proiect pentru facultate (UNITBV, informatică economică). Rulează în browser
 
 **v3.1: clasament comun.** Cine se conectează cu Google apare într-un clasament care este **același pentru toți** cei care deschid jocul: un rând pe cont, cu numele contului și cel mai bun scor, salvat automat la finalul cursei (numele nu se poate schimba din joc). Invitații îl văd, dar scorurile lor rămân pe dispozitiv. Detalii și reguli la „Conturi”.
 
-> **Onestitate de design.** Jocul nu are plăți cu bani reali și niciun formular de plată. Coroanele se câștigă doar jucând. Tot ce se cumpără din Garderobă și din pass este cosmetic (nu schimbă coliziunile, viteza sau regulile); singura altă folosire a Coroanelor este „Continui?”, limitat la 3 pe cursă și disponibil și cu reclamă. Nu există cronometre care te presează: ecranul „Continui?” așteaptă cât vrei, iar recompensele câștigate și nerevendicate se acordă automat când se schimbă ziua sau sezonul. Reclamele sunt o simulare: jocul nu contactează nicio rețea de reclame și nu urmărește pe nimeni.
+> **Onestitate de design.** Jocul nu are plăți cu bani reali și niciun formular de plată. Pachetele cu prețuri în lei din magazine (v3.9) sunt doar o vitrină demonstrativă: sunt marcate ca atare, iar apăsarea lor deschide un mesaj care spune că nu se pot cumpăra. Coroanele se câștigă doar jucând. Tot ce se cumpără din Garderobă și din pass este cosmetic (nu schimbă coliziunile, viteza sau regulile); singura altă folosire a Coroanelor este „Continui?”, limitat la 3 pe cursă și disponibil și cu reclamă. Nu există cronometre care te presează: ecranul „Continui?” așteaptă cât vrei, iar recompensele câștigate și nerevendicate se acordă automat când se schimbă ziua sau sezonul. Reclamele sunt o simulare: jocul nu contactează nicio rețea de reclame și nu urmărește pe nimeni.
 
 ## Nivelurile
 
@@ -250,7 +289,7 @@ La prima pornire jocul întreabă cum vrei să joci: **Continuă cu Google**, **
 >
 > ✅ Regulile de mai jos, inclusiv cele pentru **clasamentul comun** (`scores`), sunt publicate în proiect.
 >
-> ⚠️ **Rămâne de făcut la publicare:** adaugă domeniul unde pui jocul (de exemplu `<utilizator>.github.io`) la *Authentication → Settings → Authorized domains*, altfel fereastra Google refuză conectarea. `localhost` este deja permis. Partea care vorbește cu Firebase (`src/cloud/firebaseCloud.js`) **nu a fost încă încercată cu o conectare Google reală de la cap la coadă**; logica din jurul ei (`src/cloud/account.js`) este testată cu un serviciu fals.
+> ✅ Domeniul `plswork1.github.io` este autorizat în Firebase. Dacă muți jocul pe alt domeniu, adaugă-l la *Authentication → Settings → Authorized domains*, altfel fereastra Google refuză conectarea.
 
 **Cum vezi fluxul fără Firebase:** adaugă `?mockauth` la adresă (de exemplu `http://localhost:5173/?mockauth`). Apare un cont de test (Google), iar „serverul” este tot pe dispozitiv.
 

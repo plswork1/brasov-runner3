@@ -1,3 +1,6 @@
+import { changeWinter } from './winter.js';
+import { DAILY_GIFT, shopGiftReady } from './shop.js';
+import { dayKey } from './dates.js';
 import { CFG } from '../config.js';
 import * as Economy from './economy.js';
 import * as Cosmetics from './cosmetics.js';
@@ -24,6 +27,17 @@ export class Meta {
   get state() {
     return this.store.state;
   }
+  get winter() {
+    return this.state.winter;
+  }
+
+  winterAction(action) {
+    this._fresh();
+    if (!changeWinter(this.state, action)) return false;
+    this.store.save();
+    return true;
+  }
+
   get wallet() {
     return this.state.wallet;
   }
@@ -217,6 +231,20 @@ export class Meta {
 
   // ---- shop / wardrobe ---------------------------------------------------------------------------
 
+  get shopGift() {
+    return shopGiftReady(this.state.shop, dayKey(this.now()));
+  }
+
+  /** The free present of the day. @returns the list of things given, or null if it was already taken */
+  claimShopGift() {
+    this._fresh();
+    if (!this.shopGift) return null;
+    this.state.shop.gift = dayKey(this.now());
+    const granted = this._grant(DAILY_GIFT);
+    this.store.save();
+    return granted;
+  }
+
   buy(kind, id) {
     this._fresh();
     const res = Cosmetics.buy(this.cosmetics, this.wallet, kind, id);
@@ -242,6 +270,6 @@ export class Meta {
 
   /** Numbers for the little red badges of the menu buttons. */
   badges() {
-    return { missions: Missions.claimableCount(this.missions), pass: Pass.claimable(this.pass).length };
+    return { shop: this.shopGift ? 1 : 0, missions: Missions.claimableCount(this.missions), pass: Pass.claimable(this.pass).length };
   }
 }

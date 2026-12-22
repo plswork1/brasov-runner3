@@ -6,7 +6,7 @@
 // The synthesis lives in src/audio/: synth.js (voices + effect recipes), music.js (songs + live engine),
 // mixer.js (compressor / limiter chain), lab.js (offline measurement used by scripts/audio_check.py).
 import { EFFECTS, makeEnv, noiseLoop } from './audio/synth.js';
-import { createMixer, MASTER_GAIN } from './audio/mixer.js';
+import { createMixer, MASTER_GAIN, SFX_GAIN } from './audio/mixer.js';
 import { MusicEngine } from './audio/music.js';
 import * as lab from './audio/lab.js';
 
@@ -18,6 +18,7 @@ export class Sfx {
    * @param opts.onMusicChange  called with the new state when the music switch changes
    */
   constructor({ muted = false, onMutedChange, musicOn = true, onMusicChange } = {}) {
+    this.volume = { music: 1, sfx: 1 }; // 0..1, from the settings screen
     this.ctx = null;
     this.mixer = null;
     this.env = null;
@@ -40,6 +41,8 @@ export class Sfx {
         if (!AC) return;
         this.ctx = new AC();
         this.mixer = createMixer(this.ctx);
+        this.setVolume('music', this.volume.music);
+        this.setVolume('sfx', this.volume.sfx);
         const pitch = this.ctx.createConstantSource();
         pitch.offset.value = 0;
         pitch.start();
@@ -63,6 +66,14 @@ export class Sfx {
     this._musicOn = !!on;
     this.onMusicChange?.(this._musicOn);
     this._syncMusic();
+  }
+
+  /** @param bus 'music' | 'sfx'  @param v 0..1 (squared, so the slider feels even to the ear) */
+  setVolume(bus, v) {
+    this.volume[bus] = v;
+    if (!this.mixer) return;
+    if (bus === 'music') this.mixer.musicVolume = v * v; // (the music engine sets its bus every frame)
+    else this.mixer.sfx.gain.value = SFX_GAIN * v * v;
   }
 
   setMuted(m) {
@@ -90,8 +101,8 @@ export class Sfx {
         const playing = info.state === 'playing' || info.state === 'dying';
         const k = Math.max(0, Math.min(1, info.speedK ?? 0));
         const now = this.ctx.currentTime;
-        w.gain.gain.setTargetAtTime(playing ? 0.012 + 0.05 * k * k : 0, now, 0.3);
-        w.filter.frequency.setTargetAtTime(350 + 1500 * k, now, 0.3);
+        w.gain.gain.setTargetAtTime(playing ? 0.006 + 0.022 * k * k : 0, now, 0.3);
+        w.filter.frequency.setTargetAtTime(300 + 600 * k, now, 0.3);
       }
     }
   }
@@ -107,12 +118,21 @@ export class Sfx {
 
   /** A coin; `streak` is the number of coins in a row (the pitch climbs a pentatonic ladder and resets). */
   coin(streak = 1) {
-    // the magnet can collect many coins at once: at most one coin sound every 45 ms
+    // the magnet can collect many coins at once: at most one coin sound every 75 ms
     const now = this.ctx ? this.ctx.currentTime : 0;
-    if (now - this._lastCoin < 0.045) return;
+    if (now - this._lastCoin < 0.075) return;
     this._lastCoin = now;
     this._play('coin', streak);
   }
+  /** A flake of the sleigh event: at most eight a second, whatever the speed. */
+  flake(streak = 1) {
+    const now = this.ctx ? this.ctx.currentTime : 0;
+    if (now - this._lastCoin < 0.12) return;
+    this._lastCoin = now;
+    this._play('flake', streak);
+  }
+  boost() { this._play('boost'); }
+  bump() { this._play('bump'); }
   nearMiss(chain = 1) { this._play('nearMiss', chain); }
   combo(streak = 10) { this._play('combo', streak); }
   powerUp(type) { this._play('powerUp', type); }
@@ -140,9 +160,9 @@ export class Sfx {
     if (!this.ctx || !this.env) return;
     const now = this.ctx.currentTime;
     if (on && !this.jetLoop && !this.muted) {
-      const l = noiseLoop(this.env, this.mixer.sfx, { type: 'lowpass', freq: 520 });
+      const l = noiseLoop(this.env, this.mixer.sfx, { type: 'lowpass', freq: 380 });
       l.gain.gain.setValueAtTime(0.0001, now);
-      l.gain.gain.exponentialRampToValueAtTime(0.16, now + 0.25);
+      l.gain.gain.exponentialRampToValueAtTime(0.1, now + 0.25);
       this.jetLoop = l;
     } else if (!on && this.jetLoop) {
       const l = this.jetLoop;

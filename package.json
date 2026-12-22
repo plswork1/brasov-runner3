@@ -1,7 +1,7 @@
 {
   "name": "brasov-runner",
   "private": true,
-  "version": "3.6.0",
+  "version": "3.10.0",
   "description": "Brașov Runner v2: endless runner 3D (stil Subway Surfers) cu tema orașului Brașov. Three.js + Vite, PWA instalabilă, APK Android prin Capacitor. Proiect de facultate.",
   "type": "module",
   "scripts": {
@@ -10,6 +10,8 @@
     "icons": "node scripts/make-icons.mjs",
     "build": "vite build",
     "portable": "node scripts/portable.mjs",
+    "test-edition": "node scripts/portable.mjs --test",
+    "demo": "node scripts/portable.mjs --demo",
     "build:capacitor": "vite build --mode capacitor",
     "preview": "vite preview",
     "test": "node --test tests/index.test.js",

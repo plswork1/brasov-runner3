@@ -1,164 +1,148 @@
-// Generative music: one small "song" per level, played by a step sequencer (16 steps per bar).
+// The soundtrack (all new in 3.9): one written song per level, played by a step sequencer (16 steps per bar).
 // Works on any BaseAudioContext (live engine and the offline check render the very same code).
 //
-// Music-theory-safe by construction (nobody can listen while writing this, so nothing is left to chance):
-//  * one scale per level, every chord is built from that scale, steady tempo, a 4-bar chord loop;
-//  * the melody is a pure function of the phrase number (no drift, no state): strong beats land on chord
-//    tones, the other notes move by step, so it always sounds like a tune and repeats every 8 bars;
+//  * every song has an 8-bar chord progression and two written 4-bar tunes, A and B (nothing is random);
+//  * FORM decides which tune plays; in some parts the melody rests, so the loop does not get tiring;
+//  * only warm voices: electric piano, nylon, flute, marimba, a dark pad, a round bass and brushed drums;
 //  * layers (pad, bass, arp, drums, melody, tension) fade in and out with the run, never the notes themselves.
-import { mtof, mulberry32, tone, noiseBurst } from './synth.js';
+import { mtof, tone, noiseBurst } from './synth.js';
 import { MUSIC_GAIN } from './mixer.js';
 
 export const LAYERS = ['pad', 'bass', 'arp', 'drums', 'mel', 'tension'];
-const QUAL = { maj: [0, 4, 7], min: [0, 3, 7], maj7: [0, 4, 7, 11], min7: [0, 3, 7, 10] };
+const QUAL = { maj: [0, 4, 7], min: [0, 3, 7], maj7: [0, 4, 7, 11], min7: [0, 3, 7, 10], add9: [0, 4, 7, 14] };
+const PITCH = { c: 0, cs: 1, d: 2, eb: 3, e: 4, f: 5, fs: 6, g: 7, gs: 8, ab: 8, a: 9, bb: 10, b: 11 };
 
 /** Lowest MIDI note >= lo with the given pitch class. */
 const place = (pc, lo) => lo + ((((pc - lo) % 12) + 12) % 12);
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x, a, b) => clamp01((x - a) / (b - a));
 
-// Rhythm strings: one char per step, 'x' = hit, 'o' = soft hit, '.' = nothing. Melody rhythms are per 2 bars on an
-// eighth-note grid (16 slots). Arp digits index [chord tones, the same an octave up]; 's' = short chord stab.
+/** 'fs:maj7' -> { pc, q } */
+const chords = (text) => text.split(' ').map((c) => ({ pc: PITCH[c.split(':')[0]], q: c.split(':')[1] ?? 'maj' }));
+/** A tune: bars split by '|', notes as name + octave / length in eighths ('r' = rest) -> [slot]: { m, slots }. */
+export function tune(text) {
+  const out = [];
+  for (const bar of text.split('|')) {
+    let used = 0;
+    for (const token of bar.trim().split(/\s+/)) {
+      const [name, len] = token.split('/');
+      const slots = +len;
+      const note = name === 'r' ? null : { m: 12 * (+name.slice(-1) + 1) + PITCH[name.slice(0, -1)], slots };
+      out.push(note, ...new Array(slots - 1).fill(null));
+      used += slots;
+    }
+    if (used !== 8) throw new Error(`A bar has ${used} eighths: ${bar}`);
+  }
+  return out;
+}
+
+const FORM = ['A', 'B', 'A', 'B', '-', 'B', 'A', '-']; // 4 bars each; A = first half of the chords, B = second half
+
+// Rhythm strings: one char per step, 'x' = hit, 'o' = soft hit, '.' = nothing. Arp digits index the chord tones
+// (past the last one: the same an octave up).
 export const LEVELS = {
-  // Poiana: crisp cold morning. D major, bright bells, light pulse.
+  // Poiana: a mug of hot chocolate by the slope. D major, electric piano.
   partie: {
-    bpm: 112, seed: 11,
-    chords: [{ pc: 2, q: 'maj' }, { pc: 11, q: 'min' }, { pc: 7, q: 'maj' }, { pc: 9, q: 'maj' }],
-    scale: [2, 4, 6, 7, 9, 11, 1], melLo: 69, melHi: 90,
-    rhythm: ['x.x.x...x.x.x...', 'x...x.x.x...x.x.', 'x.x...x.x.x.x...', 'x...x...x.x.x.x.'],
-    bass: 'x.....x.x.....x.', arp: '0.1.2.1.0.1.2.3.', arpInstr: 'glock', melInstr: 'glock',
-    kick: 'x.......x.......', snare: '....x.......x...', hat: '..o...o...o...o.',
-    padLp: 1500, padVol: 0.028, arpVol: 0.05, melVol: 0.07, bassVol: 0.15,
+    bpm: 98, swing: 0.12,
+    chords: chords('d:add9 b:min7 g:maj7 a:maj g:maj7 a:maj fs:min7 b:min7'),
+    A: tune('fs5/3 e5/1 d5/2 a4/2 | b4/3 d5/1 fs5/4 | g5/3 fs5/1 e5/2 d5/2 | e5/6 r/2'),
+    B: tune('b4/2 d5/2 g5/2 fs5/2 | e5/3 cs5/1 a4/4 | a4/2 cs5/2 fs5/2 e5/2 | d5/6 r/2'),
+    bass: 'x.....o.x.......', arp: '0...2...1...3...', arpInstr: 'nylon', melInstr: 'epiano',
+    kick: 'x.......x.o.....', snare: '....x.......x...', hat: 'o.x.o.x.o.x.o.x.',
+    padVol: 0.04, arpVol: 0.05, melVol: 0.085, bassVol: 0.17,
   },
-  // Republicii: Transylvanian flavour. A harmonic minor (the G sharp over the E chord), oom-pah bass, plucked țambal.
+  // The sleigh: wide, hopeful, always moving forward. G major, flute over nylon.
+  polar: {
+    bpm: 116, swing: 0,
+    chords: chords('c:maj7 g:maj d:add9 e:min7 c:maj7 g:maj a:min7 d:maj'),
+    A: tune('e5/2 g5/2 g5/1 a5/1 b5/2 | b5/3 a5/1 g5/2 d5/2 | fs5/2 a5/2 a5/1 b5/1 a5/2 | g5/4 e5/2 r/2'),
+    B: tune('g5/3 e5/1 c5/2 e5/2 | d5/3 b4/1 g4/4 | a4/2 c5/2 e5/2 g5/2 | fs5/4 r/2 d5/2'),
+    bass: 'x..x..x.x..x..x.', arp: '0.1.2.1.3.2.1.2.', arpInstr: 'nylon', melInstr: 'flute',
+    kick: 'x...x...x...x...', snare: '....o.......o...', hat: '..x...x...x...x.',
+    padVol: 0.042, arpVol: 0.045, melVol: 0.07, bassVol: 0.16,
+  },
+  // Republicii: an evening walk among the terraces. A minor, a soft folk nylon.
   republicii: {
-    bpm: 118, seed: 23,
-    chords: [{ pc: 9, q: 'min' }, { pc: 2, q: 'min' }, { pc: 4, q: 'maj' }, { pc: 9, q: 'min' }],
-    scale: [9, 11, 0, 2, 4, 5, 8], melLo: 64, melHi: 86,
-    rhythm: ['x.xxx.x.x.xxx.x.', 'x.x.xxx.x...x.x.', 'x.xxx.x.xxx.x.x.', 'x.x.x.xxx.......'],
-    bass: 'x.....x.x.....x.', arp: '..s...s...s...s.', arpInstr: 'stab', melInstr: 'tambal',
-    kick: 'x.......x.......', snare: '....o.......o...', hat: 'o.o.o.o.o.o.o.o.',
-    padLp: 1100, padVol: 0.022, arpVol: 0.05, melVol: 0.075, bassVol: 0.16,
+    bpm: 94, swing: 0.1,
+    chords: chords('a:min f:maj c:maj g:maj d:min7 a:min e:maj a:min'),
+    A: tune('a4/2 c5/1 d5/1 e5/3 c5/1 | f5/2 e5/1 d5/1 c5/2 a4/2 | e5/2 g5/2 e5/1 d5/1 c5/2 | d5/3 b4/1 g4/2 r/2'),
+    B: tune('d5/2 f5/2 a5/2 f5/2 | e5/3 c5/1 a4/4 | b4/2 gs4/2 b4/2 d5/2 | c5/2 b4/2 a4/2 r/2'),
+    bass: 'x.......o.......', arp: '..1.2...0.1.2...', arpInstr: 'marimba', melInstr: 'nylon',
+    kick: 'x.......x.......', snare: '....o.......o...', hat: 'o...x...o...x...',
+    padVol: 0.036, arpVol: 0.045, melVol: 0.095, bassVol: 0.17,
   },
-  // Tractorul: warm late afternoon. F major, electric piano, a gentle groove.
+  // Tractorul: a warm, lazy afternoon. F major seventh chords.
   tractorul: {
-    bpm: 104, seed: 37,
-    chords: [{ pc: 5, q: 'maj7' }, { pc: 0, q: 'maj' }, { pc: 2, q: 'min7' }, { pc: 10, q: 'maj7' }],
-    scale: [5, 7, 9, 10, 0, 2, 4], melLo: 65, melHi: 86,
-    rhythm: ['x..x..x.x..x....', 'x.x...x..x..x.x.', 'x..x..x.x.....x.', 'x...x.x.x.x.....'],
-    bass: 'x..x..x.x..x..x.', arp: '0.1.2.1.3.2.1.2.', arpInstr: 'epiano', melInstr: 'epiano',
-    kick: 'x.....x...x.....', snare: '....x.......x...', hat: 'o.o.o.o.o.o.o.o.',
-    padLp: 1300, padVol: 0.026, arpVol: 0.05, melVol: 0.07, bassVol: 0.16,
+    bpm: 86, swing: 0.16,
+    chords: chords('f:maj7 d:min7 bb:maj7 c:maj bb:maj7 a:min7 g:min7 c:maj'),
+    A: tune('a4/3 c5/1 e5/2 c5/2 | d5/3 c5/1 a4/2 f4/2 | bb4/2 d5/2 f5/3 d5/1 | e5/2 d5/1 c5/1 g4/2 r/2'),
+    B: tune('d5/3 f5/1 a5/2 f5/2 | e5/3 c5/1 a4/2 c5/2 | d5/2 bb4/2 g4/2 bb4/2 | c5/6 r/2'),
+    bass: 'x.....x.o.......', arp: '0..1..2...3.2...', arpInstr: 'epiano', melInstr: 'marimba',
+    kick: 'x.....o.x.......', snare: '....x.......x...', hat: 'o.x.o.x.o.x.o.x.',
+    padVol: 0.04, arpVol: 0.045, melVol: 0.09, bassVol: 0.17,
   },
-  // AFI: indoor, shiny. G major, four on the floor, synth plucks.
+  // AFI: a relaxed dance floor. C major / A minor.
   afi: {
-    bpm: 120, seed: 53,
-    chords: [{ pc: 4, q: 'min' }, { pc: 0, q: 'maj' }, { pc: 7, q: 'maj' }, { pc: 2, q: 'maj' }],
-    scale: [7, 9, 11, 0, 2, 4, 6], melLo: 67, melHi: 91,
-    rhythm: ['x.x.x.x.x.x.x...', 'x...x.x...x.x.x.', 'x.x...x.x.x.x...', 'x.x.x...x.....x.'],
-    bass: 'x.x.x.x.x.x.x.x.', arp: '0.1.2.3.2.1.2.1.', arpInstr: 'pluck', melInstr: 'pluck',
-    kick: 'x...x...x...x...', snare: '....x.......x...', hat: '..x...x...x...x.',
-    padLp: 1800, padVol: 0.025, arpVol: 0.05, melVol: 0.065, bassVol: 0.15,
+    bpm: 108, swing: 0.04,
+    chords: chords('a:min7 d:min7 g:maj c:maj7 f:maj7 g:maj e:min7 a:min7'),
+    A: tune('e5/1 r/1 e5/1 g5/1 a5/2 g5/2 | f5/2 d5/2 a4/3 r/1 | b4/1 r/1 d5/1 e5/1 g5/2 d5/2 | e5/4 c5/2 r/2'),
+    B: tune('a5/3 g5/1 f5/2 c5/2 | d5/3 e5/1 g5/4 | g5/3 e5/1 b4/2 d5/2 | c5/2 a4/4 r/2'),
+    bass: 'x..o..x...x.o...', arp: '..1...2...1...3.', arpInstr: 'epiano', melInstr: 'marimba',
+    kick: 'x...x...x...x...', snare: '....o.......o...', hat: '..x...x...x...x.',
+    padVol: 0.038, arpVol: 0.055, melVol: 0.085, bassVol: 0.16,
   },
-  // Noua: sunset over the water. C major seventh chords, slow, soft, no kick.
+  // Noua: the lake at dusk. E flat major, slow flute, almost no drums.
   noua: {
-    bpm: 90, seed: 71,
-    chords: [{ pc: 0, q: 'maj7' }, { pc: 9, q: 'min7' }, { pc: 5, q: 'maj7' }, { pc: 7, q: 'maj' }],
-    scale: [0, 2, 4, 5, 7, 9, 11], melLo: 67, melHi: 88,
-    rhythm: ['x.......x...x...', 'x...x.......x...', 'x.......x.......', 'x...x...x.x.....'],
-    bass: 'x.......x.......', arp: '0...1...2...1...', arpInstr: 'soft', melInstr: 'soft',
-    kick: 'x...............', snare: '................', hat: 'o.o.o.o.o.o.o.o.',
-    padLp: 1700, padVol: 0.032, arpVol: 0.05, melVol: 0.06, bassVol: 0.13,
+    bpm: 74, swing: 0,
+    chords: chords('eb:maj7 c:min7 ab:maj7 bb:maj ab:maj7 g:min7 f:min7 bb:maj'),
+    A: tune('g4/4 bb4/2 eb5/2 | d5/3 c5/1 g4/4 | c5/4 eb5/2 g5/2 | f5/6 r/2'),
+    B: tune('eb5/4 c5/2 ab4/2 | bb4/4 d5/4 | c5/2 ab4/2 f4/2 c5/2 | bb4/6 r/2'),
+    bass: 'x...............', arp: '0...1...2...3...', arpInstr: 'epiano', melInstr: 'flute',
+    kick: 'x...............', snare: '................', hat: '....o.......o...',
+    padVol: 0.046, arpVol: 0.05, melVol: 0.075, bassVol: 0.15,
   },
 };
 export const LEVEL_IDS = Object.keys(LEVELS);
 
 // ---- instruments (all "pitched": they follow the slow-motion pitch bend) ------------------------------
 const INSTR = {
-  glock(env, d, t, m, dur, vol) {
-    const f = mtof(m);
-    tone(env, d, { t, f0: f, dur: 0.6, vol, attack: 0.003, pitched: true });
-    tone(env, d, { t, f0: f * 2.76, dur: 0.25, vol: vol * 0.3, attack: 0.003, pitched: true });
-  },
-  tambal(env, d, t, m, dur, vol) {
-    const f = mtof(m);
-    tone(env, d, { t, f0: f, dur: 0.4, vol, type: 'triangle', attack: 0.003, pitched: true });
-    tone(env, d, { t, f0: f, dur: 0.22, vol: vol * 0.45, type: 'sawtooth', lp: 3200, lp1: 700, attack: 0.002, pitched: true });
-    tone(env, d, { t, f0: f * 1.004, dur: 0.3, vol: vol * 0.3, type: 'triangle', attack: 0.003, pitched: true, detune: 9 });
-  },
   epiano(env, d, t, m, dur, vol) {
     const f = mtof(m);
-    tone(env, d, { t, f0: f, dur: 0.7, vol, attack: 0.004, pitched: true });
-    tone(env, d, { t, f0: f * 2, dur: 0.25, vol: vol * 0.35, attack: 0.002, pitched: true });
-    tone(env, d, { t, f0: f * 4, dur: 0.08, vol: vol * 0.15, attack: 0.002, pitched: true });
+    tone(env, d, { t, f0: f, dur: Math.max(0.7, dur * 1.2), vol, attack: 0.012, pitched: true });
+    tone(env, d, { t, f0: f * 2, dur: 0.3, vol: vol * 0.14, attack: 0.01, pitched: true });
+    tone(env, d, { t, f0: f * 1.003, dur: 0.6, vol: vol * 0.3, type: 'triangle', lp: 900, attack: 0.012, pitched: true });
   },
-  pluck(env, d, t, m, dur, vol) {
+  nylon(env, d, t, m, dur, vol) {
     const f = mtof(m);
-    tone(env, d, { t, f0: f, dur: 0.32, vol: vol * 0.7, type: 'sawtooth', lp: 4200, lp1: 500, attack: 0.002, pitched: true });
-    tone(env, d, { t, f0: f * 0.5, dur: 0.2, vol: vol * 0.5, attack: 0.002, pitched: true });
+    tone(env, d, { t, f0: f, dur: 0.65, vol, type: 'triangle', lp: 1700, lp1: 420, attack: 0.007, pitched: true });
+    tone(env, d, { t, f0: f, dur: 0.4, vol: vol * 0.4, attack: 0.007, pitched: true });
   },
-  soft(env, d, t, m, dur, vol) {
+  marimba(env, d, t, m, dur, vol) {
     const f = mtof(m);
-    const len = Math.min(Math.max(dur, 0.4), 1.6);
-    tone(env, d, { t, f0: f, dur: len, vol, attack: 0.05, sustain: true, release: len * 0.5, pitched: true });
-    tone(env, d, { t, f0: f * 2, dur: len * 0.6, vol: vol * 0.2, attack: 0.05, pitched: true });
+    tone(env, d, { t, f0: f, dur: 0.5, vol, attack: 0.006, pitched: true });
+    tone(env, d, { t, f0: f * 2, dur: 0.16, vol: vol * 0.13, attack: 0.006, pitched: true });
   },
-  stab(env, d, t, m, dur, vol) {
-    tone(env, d, { t, f0: mtof(m), dur: 0.14, vol, type: 'triangle', attack: 0.003, lp: 2400, pitched: true });
+  flute(env, d, t, m, dur, vol) {
+    const f = mtof(m);
+    const len = Math.max(0.28, dur * 0.98);
+    tone(env, d, { t, f0: f, dur: len, vol, attack: 0.06, sustain: true, release: len * 0.45, pitched: true });
+    tone(env, d, { t, f0: f * 1.004, dur: len, vol: vol * 0.4, type: 'triangle', lp: 1300, attack: 0.08, sustain: true, release: len * 0.45, pitched: true });
   },
 };
 
 const DRUM = {
   kick(env, d, t, v) {
-    tone(env, d, { t, f0: 150, f1: 45, dur: 0.2, vol: 0.34 * v, attack: 0.002 });
+    tone(env, d, { t, f0: 105, f1: 46, dur: 0.2, vol: 0.26 * v, attack: 0.006 });
   },
+  // a brush, not a snare drum
   snare(env, d, t, v) {
-    noiseBurst(env, d, { t, dur: 0.14, vol: 0.12 * v, freq: 1900, type: 'bandpass', q: 0.8, attack: 0.002 });
-    tone(env, d, { t, f0: 200, f1: 150, dur: 0.1, vol: 0.07 * v, type: 'triangle', attack: 0.002 });
+    noiseBurst(env, d, { t, dur: 0.13, vol: 0.06 * v, freq: 1500, type: 'bandpass', q: 0.6, attack: 0.012 });
   },
+  // a small shaker
   hat(env, d, t, v) {
-    noiseBurst(env, d, { t, dur: 0.045, vol: 0.045 * v, freq: 7500, type: 'highpass', attack: 0.001 });
+    noiseBurst(env, d, { t, dur: 0.05, vol: 0.022 * v, freq: 4200, type: 'bandpass', q: 0.8, attack: 0.012 });
   },
 };
-
-/** Melody of one 2-bar phrase (16 eighth slots): [{ m: midi, slots }] or null per slot. Pure function of its inputs. */
-export function makePhrase(def, key) {
-  const rng = mulberry32(def.seed * 1009 + key * 7919);
-  const mel = [];
-  for (let m = def.melLo; m <= def.melHi; m++) if (def.scale.includes(m % 12)) mel.push(m);
-  const rhythm = def.rhythm[key % def.rhythm.length];
-  const out = new Array(16).fill(null);
-  let prev = Math.floor(mel.length * 0.4);
-  for (let slot = 0; slot < 16; slot++) {
-    if (rhythm[slot] !== 'x') continue;
-    const ch = def.chords[(2 * key + (slot >= 8 ? 1 : 0)) % def.chords.length];
-    const pcs = QUAL[ch.q].map((i) => (ch.pc + i) % 12);
-    let idx = prev;
-    if (slot % 4 === 0) {
-      // strong beat: the nearest chord tone (random among the two closest)
-      const cand = [];
-      for (let i = Math.max(0, prev - 3); i <= Math.min(mel.length - 1, prev + 3); i++) if (pcs.includes(mel[i] % 12)) cand.push(i);
-      if (cand.length) {
-        cand.sort((a, b) => Math.abs(a - prev) - Math.abs(b - prev));
-        idx = cand[Math.floor(rng() * Math.min(2, cand.length))];
-      }
-    } else {
-      const r = rng();
-      idx = prev + (r < 0.2 ? 0 : r < 0.62 ? 1 : -1);
-      if (idx < 0 || idx >= mel.length) idx = prev;
-    }
-    prev = idx;
-    out[slot] = { m: mel[idx], slots: 1 };
-  }
-  // durations: until the next onset (max 6 slots)
-  for (let s = 0; s < 16; s++) {
-    if (!out[s]) continue;
-    let n = 1;
-    while (s + n < 16 && !out[s + n] && n < 6) n++;
-    out[s].slots = n;
-  }
-  return out;
-}
 
 /** The layer mix (0..1 each) for the state of the run. */
 export function layerMix({ state = 'playing', speedK = 0, chasing = false } = {}) {
@@ -166,14 +150,14 @@ export function layerMix({ state = 'playing', speedK = 0, chasing = false } = {}
   const k = clamp01(speedK);
   if (!playing) {
     const menu = state === 'menu';
-    return { pad: 1, bass: menu ? 0.6 : 0.5, arp: 0.7, drums: 0, mel: menu ? 0.8 : 0.3, tension: 0 };
+    return { pad: 1, bass: menu ? 0.6 : 0.5, arp: 0.8, drums: 0, mel: menu ? 0.8 : 0.3, tension: 0 };
   }
   return {
     pad: 1,
-    bass: 0.6 + 0.4 * k,
-    arp: 0.55 + 0.45 * k,
-    drums: smooth(k, 0.05, 0.35),
-    mel: smooth(k, 0.3, 0.7),
+    bass: 0.75 + 0.25 * k,
+    arp: 0.7 + 0.3 * k,
+    drums: 0.35 + 0.65 * smooth(k, 0, 0.4),
+    mel: 0.6 + 0.4 * smooth(k, 0, 0.5),
     tension: chasing ? 1 : 0,
   };
 }
@@ -198,7 +182,6 @@ export class Song {
     }
     this.step = 0;
     this.next = 0; // time of the next step
-    this.phrases = [];
   }
 
   stepDur(tempoMul = 1) {
@@ -221,7 +204,9 @@ export class Song {
   scheduleUntil(tEnd, tempoMul = 1) {
     const sd = this.stepDur(tempoMul);
     while (this.next < tEnd) {
-      this.playStep(this.step, this.next, sd);
+      // swing: every second eighth comes a little late
+      const late = this.step % 4 >= 2 ? sd * 2 * this.def.swing : 0;
+      this.playStep(this.step, this.next + late, sd);
       this.next += sd;
       this.step++;
     }
@@ -231,39 +216,37 @@ export class Song {
     const { env, def, layers: L, want } = this;
     const bar = (step / 16) | 0;
     const s = step % 16;
-    const ch = def.chords[bar % def.chords.length];
+    const part = FORM[((bar / 4) | 0) % FORM.length];
+    const half = part === '-' ? ((bar / 4) | 0) % 2 : +(part === 'B');
+    const ch = def.chords[half * 4 + (bar % 4)];
     const iv = QUAL[ch.q];
 
     if (want.pad > 0.02 && s === 0) {
       const dur = sd * 16 * 1.05;
       const atk = Math.min(0.4, sd * 16 * 0.3);
       iv.forEach((i, n) => {
-        const f = mtof(place((ch.pc + i) % 12, 55));
-        tone(env, L.pad, { t, f0: f, dur, vol: def.padVol, type: 'sawtooth', lp: def.padLp, attack: atk, sustain: true, release: 0.4, detune: n % 2 ? 7 : -7, pitched: true });
-        tone(env, L.pad, { t, f0: f, dur, vol: def.padVol * 1.2, attack: atk, sustain: true, release: 0.4, pitched: true });
+        const f = mtof(place((ch.pc + i) % 12, 52));
+        tone(env, L.pad, { t, f0: f, dur, vol: def.padVol, type: 'triangle', lp: 750, attack: atk, sustain: true, release: 0.5, detune: n % 2 ? 6 : -6, pitched: true });
+        tone(env, L.pad, { t, f0: f, dur, vol: def.padVol * 0.8, attack: atk, sustain: true, release: 0.5, pitched: true });
       });
     }
 
     const bc = def.bass[s];
     if (want.bass > 0.02 && bc !== '.') {
       const root = place(ch.pc, 33);
-      const m = bc === 'o' ? root + 12 : bc === 'f' ? root + 7 : root;
+      const m = bc === 'o' ? root + 7 : root;
       const f = mtof(m);
       const dur = sd * 2.4;
-      tone(env, L.bass, { t, f0: f, dur, vol: def.bassVol, type: 'triangle', lp: 700, attack: 0.01, pitched: true });
+      tone(env, L.bass, { t, f0: f, dur, vol: def.bassVol, type: 'triangle', lp: 420, attack: 0.018, pitched: true });
       tone(env, L.bass, { t, f0: f, dur, vol: def.bassVol * 0.7, attack: 0.01, pitched: true });
     }
 
     const ac = def.arp[s];
     if (want.arp > 0.02 && ac !== '.') {
-      const tones = iv.map((i) => place((ch.pc + i) % 12, 60));
-      if (ac === 's') {
-        for (const m of tones) INSTR.stab(env, L.arp, t, m, sd, def.arpVol * 0.8);
-      } else {
-        const d = +ac;
-        const m = d < tones.length ? tones[d] : tones[d % tones.length] + 12;
-        INSTR[def.arpInstr](env, L.arp, t, m, sd * 2, def.arpVol);
-      }
+      const tones = iv.map((i) => place((ch.pc + i) % 12, 57)).sort((x, y) => x - y);
+      const i = +ac;
+      const m = i < tones.length ? tones[i] : tones[i % tones.length] + 12;
+      INSTR[def.arpInstr](env, L.arp, t, m, sd * 2, def.arpVol);
     }
 
     if (want.drums > 0.02) {
@@ -272,22 +255,19 @@ export class Song {
       if (def.hat[s] !== '.') DRUM.hat(env, L.drums, t, def.hat[s] === 'o' ? 0.6 : 1);
     }
 
-    if (want.mel > 0.02 && s % 2 === 0) {
-      const key = ((bar / 2) | 0) % 4;
-      const ph = this.phrases[key] || (this.phrases[key] = makePhrase(def, key));
-      const note = ph[(bar % 2) * 8 + s / 2];
+    if (want.mel > 0.02 && s % 2 === 0 && part !== '-') {
+      const note = def[part][(bar % 4) * 8 + s / 2];
       if (note) INSTR[def.melInstr](env, L.mel, t, note.m, note.slots * sd * 2, def.melVol);
     }
 
     if (want.tension > 0.02) {
+      // the bear is close: a low fifth and a slow heartbeat under the song, nothing shrill
       if (s === 0) {
         const f = mtof(place(ch.pc, 36));
         const dur = sd * 16 * 1.05;
-        tone(env, L.tension, { t, f0: f, dur, vol: 0.06, type: 'sawtooth', lp: 260, attack: 0.3, sustain: true, release: 0.4, pitched: true });
-        tone(env, L.tension, { t, f0: f * 1.5, dur, vol: 0.03, type: 'sawtooth', lp: 320, attack: 0.3, sustain: true, release: 0.4, detune: 14, pitched: true });
+        for (const [k, vol] of [[1, 0.09], [1.5, 0.045]]) tone(env, L.tension, { t, f0: f * k, dur, vol, type: 'triangle', lp: 300, attack: 0.3, sustain: true, release: 0.4, pitched: true });
       }
-      if (s % 8 === 0 || s % 8 === 2) tone(env, L.tension, { t, f0: 85, f1: 42, dur: 0.18, vol: s % 8 === 0 ? 0.2 : 0.13, attack: 0.002 });
-      if (s % 2 === 1) noiseBurst(env, L.tension, { t, dur: 0.03, vol: 0.025, freq: 8000, type: 'highpass' });
+      if (s % 8 === 0 || s % 8 === 2) tone(env, L.tension, { t, f0: 78, f1: 44, dur: 0.2, vol: s % 8 === 0 ? 0.2 : 0.12, attack: 0.008 });
     }
   }
 
@@ -369,7 +349,7 @@ export class MusicEngine {
     const ts = Math.max(0.3, Math.min(1, info.timeScale ?? 1));
     const slow = 1 - ts; // 0 normal .. ~0.7
     const { musicBus, musicFilter } = this.mixer;
-    musicBus.gain.setTargetAtTime(MUSIC_GAIN * (STATE_GAIN[info.state] ?? 1), now, 0.25);
+    musicBus.gain.setTargetAtTime(MUSIC_GAIN * (this.mixer.musicVolume ?? 1) * (STATE_GAIN[info.state] ?? 1), now, 0.25);
     musicFilter.frequency.setTargetAtTime(Math.min(STATE_LP[info.state] ?? 16000, 16000 - slow * 16000), now, 0.3);
     if (this.env.pitch) this.env.pitch.offset.setTargetAtTime(1200 * Math.log2(0.7 + 0.3 * ts), now, 0.3);
     if (first) this.tick();
